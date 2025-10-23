@@ -59,37 +59,54 @@ def get_my_team_analysis(league_id, projections_df):
                 print(f"🔍 Available columns in proj: {proj.index.tolist()[:30]}")
                 print(f"🔍 Sample values - p/g: {proj.get('p/g', 'NOT FOUND')}, pV: {proj.get('pV', 'NOT FOUND')}")
             
+            # Debug position structure for first player
+            if len(players_analysis) == 0 and hasattr(player, 'eligible_positions'):
+                print(f"🔍 Position structure: {type(player.eligible_positions)} = {player.eligible_positions}")
+            
+            # Handle position formatting
+            position_str = ''
+            if hasattr(player, 'eligible_positions'):
+                if isinstance(player.eligible_positions, dict) and 'position' in player.eligible_positions:
+                    # Dict with 'position' key containing list
+                    position_str = ','.join(player.eligible_positions['position'])
+                elif isinstance(player.eligible_positions, (list, tuple)):
+                    # Direct list/tuple
+                    position_str = ','.join(player.eligible_positions)
+                else:
+                    # Fallback to string representation
+                    position_str = str(player.eligible_positions)
+            
             player_data = {
                 'name': player_name,
                 'nba_id': nba_id,
-                'team': proj['Team'] if 'Team' in proj else '',
-                'position': ','.join(player.eligible_positions) if hasattr(player, 'eligible_positions') and isinstance(player.eligible_positions, (list, tuple)) else (str(player.eligible_positions) if hasattr(player, 'eligible_positions') else ''),
+                'team': str(proj['Team']) if 'Team' in proj else '',
+                'position': position_str,
                 'games': int(proj['g']) if 'g' in proj and pd.notna(proj['g']) else 0,
-                'mpg': round(proj['m/g'], 1) if 'm/g' in proj and pd.notna(proj['m/g']) else 0,
-                'pts': round(proj['p/g'], 1) if 'p/g' in proj and pd.notna(proj['p/g']) else 0,
-                'reb': round(proj['r/g'], 1) if 'r/g' in proj and pd.notna(proj['r/g']) else 0,
-                'ast': round(proj['a/g'], 1) if 'a/g' in proj and pd.notna(proj['a/g']) else 0,
-                'stl': round(proj['s/g'], 1) if 's/g' in proj and pd.notna(proj['s/g']) else 0,
-                'blk': round(proj['b/g'], 1) if 'b/g' in proj and pd.notna(proj['b/g']) else 0,
-                'tpm': round(proj['3/g'], 1) if '3/g' in proj and pd.notna(proj['3/g']) else 0,
-                'fg_pct': round(proj['fg%'], 3) if 'fg%' in proj and pd.notna(proj['fg%']) else 0,
-                'ft_pct': round(proj['ft%'], 3) if 'ft%' in proj and pd.notna(proj['ft%']) else 0,
-                'to': round(proj['to/g'], 1) if 'to/g' in proj and pd.notna(proj['to/g']) else 0,
+                'mpg': float(round(proj['m/g'], 1)) if 'm/g' in proj and pd.notna(proj['m/g']) else 0.0,
+                'pts': float(round(proj['p/g'], 1)) if 'p/g' in proj and pd.notna(proj['p/g']) else 0.0,
+                'reb': float(round(proj['r/g'], 1)) if 'r/g' in proj and pd.notna(proj['r/g']) else 0.0,
+                'ast': float(round(proj['a/g'], 1)) if 'a/g' in proj and pd.notna(proj['a/g']) else 0.0,
+                'stl': float(round(proj['s/g'], 1)) if 's/g' in proj and pd.notna(proj['s/g']) else 0.0,
+                'blk': float(round(proj['b/g'], 1)) if 'b/g' in proj and pd.notna(proj['b/g']) else 0.0,
+                'tpm': float(round(proj['3/g'], 1)) if '3/g' in proj and pd.notna(proj['3/g']) else 0.0,
+                'fg_pct': float(round(proj['fg%'], 3)) if 'fg%' in proj and pd.notna(proj['fg%']) else 0.0,
+                'ft_pct': float(round(proj['ft%'], 3)) if 'ft%' in proj and pd.notna(proj['ft%']) else 0.0,
+                'to': float(round(proj['to/g'], 1)) if 'to/g' in proj and pd.notna(proj['to/g']) else 0.0,
                 'z_scores': {
-                    'PTS': round(proj['pV'], 2) if 'pV' in proj and pd.notna(proj['pV']) else 0,
-                    'REB': round(proj['rV'], 2) if 'rV' in proj and pd.notna(proj['rV']) else 0,
-                    'AST': round(proj['aV'], 2) if 'aV' in proj and pd.notna(proj['aV']) else 0,
-                    'STL': round(proj['sV'], 2) if 'sV' in proj and pd.notna(proj['sV']) else 0,
-                    'BLK': round(proj['bV'], 2) if 'bV' in proj and pd.notna(proj['bV']) else 0,
-                    '3PM': round(proj['3V'], 2) if '3V' in proj and pd.notna(proj['3V']) else 0,
-                    'FG%': round(proj['fg%V'], 2) if 'fg%V' in proj and pd.notna(proj['fg%V']) else 0,
-                    'FT%': round(proj['ft%V'], 2) if 'ft%V' in proj and pd.notna(proj['ft%V']) else 0,
-                    'TO': round(proj['toV'], 2) if 'toV' in proj and pd.notna(proj['toV']) else 0,
+                    'PTS': float(round(proj['PTS_z'], 2)) if 'PTS_z' in proj and pd.notna(proj['PTS_z']) else 0.0,
+                    'REB': float(round(proj['REB_z'], 2)) if 'REB_z' in proj and pd.notna(proj['REB_z']) else 0.0,
+                    'AST': float(round(proj['AST_z'], 2)) if 'AST_z' in proj and pd.notna(proj['AST_z']) else 0.0,
+                    'STL': float(round(proj['STL_z'], 2)) if 'STL_z' in proj and pd.notna(proj['STL_z']) else 0.0,
+                    'BLK': float(round(proj['BLK_z'], 2)) if 'BLK_z' in proj and pd.notna(proj['BLK_z']) else 0.0,
+                    '3PM': float(round(proj['3PM_z'], 2)) if '3PM_z' in proj and pd.notna(proj['3PM_z']) else 0.0,
+                    'FG%': float(round(proj['FG%_z'], 2)) if 'FG%_z' in proj and pd.notna(proj['FG%_z']) else 0.0,
+                    'FT%': float(round(proj['FT%_z'], 2)) if 'FT%_z' in proj and pd.notna(proj['FT%_z']) else 0.0,
+                    'TO': float(round(proj['TO_z'], 2)) if 'TO_z' in proj and pd.notna(proj['TO_z']) else 0.0,
                 }
             }
             
             # Calculate total value
-            player_data['total_value'] = round(sum(player_data['z_scores'].values()), 2)
+            player_data['total_value'] = float(round(sum(player_data['z_scores'].values()), 2))
             
             # Debug first player
             if len(players_analysis) == 0:
@@ -113,7 +130,7 @@ def get_my_team_analysis(league_id, projections_df):
         print(f"   Team: {result['team_name']} ({result['manager']})")
         if players_analysis:
             print(f"   Top player: {players_analysis[0]['name']} - Total: {players_analysis[0]['total_value']}")
-            print(f"   Sample stats: pts={players_analysis[0]['pts']}, pts_z={players_analysis[0]['pts_z']}")
+            print(f"   Sample stats: pts={players_analysis[0]['pts']}, pts_z={players_analysis[0]['z_scores']['PTS']}")
         print(f"{'='*60}\n")
         
         return result

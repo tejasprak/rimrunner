@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connect Yahoo - RimRunner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-gray-100">
+    <div class="min-h-screen flex items-center justify-center px-4">
+        <div class="max-w-md w-full text-center">
+            <div class="mb-8">
+                <h1 class="text-6xl font-bold text-orange-500 mb-4">🏀</h1>
+                <h2 class="text-3xl font-bold mb-2">Connect Yahoo Fantasy</h2>
+                <p class="text-gray-400">Link your Yahoo account to access your fantasy leagues</p>
+            </div>
+
+            <div class="bg-gray-800 rounded-lg p-6 mb-6">
+                <p class="text-gray-300 mb-4">
+                    You're signed in with Google, but we need access to your Yahoo Fantasy leagues.
+                </p>
+                <p class="text-gray-400 text-sm mb-6">
+                    This is a one-time setup. We'll sync all your leagues and you won't have to wait next time!
+                </p>
+                
+                <a href="{{ url_for('auth_yahoo') }}" 
+                   class="inline-block w-full bg-purple-600 hover:bg-purple-500 text-white font-bold py-4 px-6 rounded-lg transition shadow-lg">
+                    Connect Yahoo Fantasy
+                </a>
+            </div>
+
+            <div class="text-center">
+                <a href="{{ url_for('logout') }}" class="text-gray-400 hover:text-gray-300 text-sm">
+                    Sign out
+                </a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

@@ -44,7 +44,12 @@ def get_league_transactions(league_id, limit=None, persist_key=''):
                 break
         
         # Get transactions from API
-        raw_transactions = league.transactions()
+        try:
+            raw_transactions = league.transactions()
+        except (KeyError, AttributeError) as e:
+            # No transactions available
+            print(f"   No transactions found: {e}")
+            return []
         
         transactions = []
         for i, txn in enumerate(raw_transactions):
@@ -111,17 +116,24 @@ def get_league_transactions(league_id, limit=None, persist_key=''):
         traceback.print_exc()
         return []
 
-def get_current_matchup(league_id, projections_df):
+def get_current_matchup(league_id, projections_df, persist_key=''):
     """Get current week's matchup for user's team with detailed category breakdown."""
     from analytics import calculate_team_totals, simulate_matchup
     
     try:
-        ctx = Context()
+        ctx = Context(persist_key=persist_key)
         league = League(ctx, league_id)
+        
+        # Force load league settings to populate start_week/end_week
+        try:
+            _ = league.settings()
+        except:
+            pass
         
         # Find user's team
         my_team = None
         opponent_team = None
+        opponent_team_name = None
         my_team_name = None
         
         teams = list(league.teams())
@@ -144,32 +156,106 @@ def get_current_matchup(league_id, projections_df):
         my_live_stats = {}
         opp_live_stats = {}
         current_week = 1
+        matchups_list = []
         
-        # Try to get actual matchup from scoreboard with live stats
+        # Get current week and matchups
         try:
-            # Try different methods to get matchup data
-            scoreboard = None
+            # Try to get matchups using scoreboard (simpler API)
             if hasattr(league, 'scoreboard'):
-                scoreboard = league.scoreboard()
-            elif hasattr(league, 'matchups'):
-                scoreboard = league.matchups()
-
+                try:
+                    scoreboard = league.scoreboard()
+                    if scoreboard and hasattr(scoreboard, 'matchups'):
+                        matchups_list = scoreboard.matchups
+                        current_week = scoreboard.week if hasattr(scoreboard, 'week') else 1
+                        print(f"🔍 Found {len(matchups_list)} matchups from scoreboard")
+                except Exception as e:
+                    print(f"   scoreboard() failed: {e}")
             
-            if not scoreboard:
-                print(f"⚠️  Could not find matchup data - available methods: {[m for m in dir(league) if not m.startswith('_')]}")
+            # Fallback: try weeks() method
+            if not matchups_list and hasattr(league, 'weeks'):
+                try:
+                    weeks = league.weeks()
+                    if weeks:
+                        # Get current week (last week in list is usually current)
+                        current_week_obj = weeks[-1]
+                        current_week = len(weeks)
+                        
+                        if hasattr(current_week_obj, 'matchups'):
+                            matchups_list = current_week_obj.matchups()
+                            print(f"🔍 Found {len(matchups_list)} matchups in week {current_week}")
+                except Exception as e:
+                    print(f"   weeks() failed: {e}")
+            
+            if not matchups_list:
+                print(f"   No matchup data available")
+                return {'error': 'Matchup data not available. Season may not have started yet.'}
+            
+            print(f"🔍 Processing {len(matchups_list)} matchups")
+            
+            # Find my team's matchup
+            my_matchup = None
+            for matchup in matchups_list:
+                # Check if my_team is in this matchup
+                if hasattr(matchup, 'team1') and hasattr(matchup, 'team2'):
+                    if matchup.team1.name == my_team_name or matchup.team2.name == my_team_name:
+                        my_matchup = matchup
+                        break
+            
+            if not my_matchup:
+                print(f"   Could not find matchup for {my_team_name}")
+                return {'error': f'No matchup found for {my_team_name}'}
+            
+            # Determine which team is mine and which is opponent
+            if my_matchup.team1.name == my_team_name:
+                my_team_obj = my_matchup.team1
+                opponent_team = my_matchup.team2
             else:
-                print(f"🔍 Found scoreboard, type: {type(scoreboard)}")
+                my_team_obj = my_matchup.team2
+                opponent_team = my_matchup.team1
             
+            print(f"🔍 Found matchup: {my_team_obj.name} vs {opponent_team.name}")
+            
+            # Get live stats from matchup
             stat_map = {
                 '12': 'PTS', '15': 'REB', '16': 'AST', 
                 '17': 'STL', '18': 'BLK', '10': '3PM',
                 '9': 'FG%', '13': 'FT%', '19': 'TO'
             }
             
-            # Scoreboard might be a list or have matchups attribute
-            matchups_list = scoreboard if isinstance(scoreboard, list) else (scoreboard.matchups if hasattr(scoreboard, 'matchups') else [])
-            print(f"🔍 Found {len(matchups_list)} matchups")
+            # Extract stats from matchup
+            if hasattr(my_matchup, 'team1_stats') and hasattr(my_matchup, 'team2_stats'):
+                team1_stats_list = my_matchup.team1_stats
+                team2_stats_list = my_matchup.team2_stats
+                
+                # Determine which stats belong to my team
+                if my_matchup.team1.name == my_team_name:
+                    my_stats_list = team1_stats_list
+                    opp_stats_list = team2_stats_list
+                else:
+                    my_stats_list = team2_stats_list
+                    opp_stats_list = team1_stats_list
+                
+                # Parse stats
+                for my_stat, opp_stat in zip(my_stats_list, opp_stats_list):
+                    stat_name = my_stat.display if hasattr(my_stat, 'display') else ''
+                    # Map to our standard names
+                    for key, val in stat_map.items():
+                        if val in stat_name or stat_name.startswith(val):
+                            my_live_stats[val] = float(my_stat.value) if hasattr(my_stat, 'value') else 0
+                            opp_live_stats[val] = float(opp_stat.value) if hasattr(opp_stat, 'value') else 0
+                            break
+                
+                print(f"   Got live stats: {len(my_live_stats)} categories")
             
+            current_week = current_week_num
+            opponent_team_name = opponent_team.name
+            
+        except Exception as e:
+            print(f"   Error getting matchup: {e}")
+            import traceback
+            traceback.print_exc()
+            # Continue with projections only
+            pass
             for matchup in matchups_list:
                 print(f"🔍 Checking matchup, has teams: {hasattr(matchup, 'teams')}")
                 # Check if my_team is in this matchup
@@ -240,11 +326,6 @@ def get_current_matchup(league_id, projections_df):
                     
                     print(f"✅ Found matchup stats - My: {len(my_live_stats)} cats, Opp: {len(opp_live_stats)} cats")
                     break
-                    
-        except Exception as e:
-            print(f"⚠️  Could not get matchup from scoreboard: {e}")
-            import traceback
-            traceback.print_exc()
         
         # Fallback: use first opponent that's not my team
         if opponent_team is None:

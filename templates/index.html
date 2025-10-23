@@ -49,9 +49,19 @@
                 <button onclick="openSettings()" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg transition">
                     ⚙️ Settings
                 </button>
-                <button onclick="refreshCLI()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg transition">
-                    🔄 Refresh CLI
-                </button>
+                <div class="flex items-center gap-3">
+                    <button onclick="syncFromYahoo()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg transition">
+                        🔄 Sync from Yahoo
+                    </button>
+                    {% if current_user.last_sync %}
+                    <span class="text-sm text-gray-400">
+                        Last synced: <span class="text-gray-300">{{ current_user.last_sync.strftime('%b %d, %I:%M %p') }}</span>
+                    </span>
+                    {% endif %}
+                </div>
+                <a href="/settings" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
+                    ⚙️ Settings
+                </a>
                 <button onclick="toggleTheme()" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
                     <span id="theme-icon">🌙</span> <span id="theme-text">Dark</span>
                 </button>
@@ -124,14 +134,14 @@
 
                 <!-- Content -->
                 <div class="relative p-3">
-                    {% if league.my_team %}
+                    {% if league.my_team_name %}
                     <!-- Header: Team Name and Record -->
                     <div class="flex items-start justify-between mb-1">
                         <h3 class="text-base font-bold text-white truncate flex-1 pr-2">
-                            {{ league.my_team.team_name }}
+                            {{ league.my_team_name }}
                         </h3>
                         <span class="text-sm font-bold text-yellow-300 whitespace-nowrap">
-                            {{ league.my_team.actual_record }}
+                            {{ league.my_team_record }}
                         </span>
                     </div>
 
@@ -140,15 +150,16 @@
 
                     <!-- Projection and Win Rate -->
                     <div class="text-xs text-white/90 flex items-center justify-between">
+                        {% if league.projected_rank %}
                         <span>
-                            Proj: <span class="font-bold text-yellow-300">{{ league.my_team.projected_rank }}{{
-                                'st' if league.my_team.projected_rank == 1 else ('nd' if
-                                league.my_team.projected_rank == 2 else ('rd' if league.my_team.projected_rank == 3
+                            Proj: <span class="font-bold text-yellow-300">{{ league.projected_rank }}{{
+                                'st' if league.projected_rank == 1 else ('nd' if
+                                league.projected_rank == 2 else ('rd' if league.projected_rank == 3
                                 else 'th')) }}</span>
                         </span>
-                        {% if league.my_team.win_pct %}
-                        <span class="font-bold text-white">{{ (league.my_team.win_pct * 100) | round(1)
-                            }}%</span>
+                        {% endif %}
+                        {% if league.projected_win_pct %}
+                        <span class="font-bold text-white">{{ (league.projected_win_pct * 100) | round(1) }}%</span>
                         {% endif %}
                     </div>
                     {% else %}
@@ -418,17 +429,19 @@
             document.getElementById('league-detail').classList.add('hidden');
         }
 
-        function refreshCLI() {
-            console.log('🔄 Forcing CLI refresh...');
-            console.log('📊 Current page state:', {
-                leagueDetailVisible: !document.getElementById('league-detail').classList.contains('hidden'),
-                timestamp: new Date().toISOString()
-            });
-            // Force a console clear and log
-            console.clear();
-            console.log('✅ CLI Refreshed at', new Date().toLocaleTimeString());
-            console.log('💡 Check your Flask terminal for backend logs');
-            alert('CLI refreshed! Check browser console (F12) and Flask terminal.');
+        function syncFromYahoo() {
+            if (!confirm('This will sync all your leagues from Yahoo. This may take a minute. Continue?')) {
+                return;
+            }
+            
+            // Show loading indicator
+            const btn = event.target;
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '⏳ Syncing...';
+            btn.disabled = true;
+            
+            // Redirect to sync endpoint
+            window.location.href = '/sync';
         }
 
         let showStats = false;

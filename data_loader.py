@@ -179,8 +179,18 @@ def get_yahoo_leagues(persist_key=''):
                         player_values.sort(key=lambda x: x['value'], reverse=True)
                         my_team['top_players'] = player_values[:3]
                     
-                    # Get team rankings
+                    # Get team rankings and merge with teams data
                     team_z_scores = get_team_z_scores(league_id, projections_df)
+                    
+                    # Add projected win % to each team
+                    for team in teams:
+                        for team_data in team_z_scores:
+                            if team_data['team_name'] == team['team_name']:
+                                team['projected_win_pct'] = team_data['win_pct']
+                                team['total_z'] = team_data.get('total_z', 0)
+                                break
+                    
+                    # Find my team's projected rank
                     for idx, team_data in enumerate(team_z_scores):
                         if team_data['team_name'] == my_team['team_name']:
                             my_team['projected_rank'] = idx + 1

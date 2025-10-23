@@ -6,3 +6,9 @@ openpyxl
 flask
 requests-oauthlib
 python-dotenv
+flask-login
+flask-sqlalchemy
+werkzeug
+gunicorn
+psycopg2-binary
+authlib

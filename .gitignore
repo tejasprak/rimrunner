@@ -57,6 +57,11 @@ config.json
 projections.*
 BBM*
 
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
 # SSL certificates
 cert.pem
 key.pem
