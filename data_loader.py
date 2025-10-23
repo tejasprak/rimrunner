@@ -43,13 +43,16 @@ def get_all_user_leagues(persist_key=''):
 
 def load_projections():
     """Load projections with z-scores from Excel or CSV file."""
+    # Determine which file to use
+    projections_file = PROJECTIONS_FILE
+    
     # Check if file exists
-    if not os.path.exists(PROJECTIONS_FILE):
+    if not os.path.exists(projections_file):
         # Try alternate extensions
         for ext in ['.xlsx', '.xls', '.csv']:
             alt_file = 'projections' + ext
             if os.path.exists(alt_file):
-                PROJECTIONS_FILE = alt_file
+                projections_file = alt_file
                 break
         else:
             raise FileNotFoundError(
@@ -57,10 +60,10 @@ def load_projections():
             )
     
     # Support both Excel and CSV formats
-    if PROJECTIONS_FILE.endswith('.csv'):
-        df = pd.read_csv(PROJECTIONS_FILE)
+    if projections_file.endswith('.csv'):
+        df = pd.read_csv(projections_file)
     else:
-        df = pd.read_excel(PROJECTIONS_FILE, sheet_name=0)
+        df = pd.read_excel(projections_file, sheet_name=0)
     
     # Calculate total stats from per-game stats
     df['PTS'] = df['p/g'] * df['g']
