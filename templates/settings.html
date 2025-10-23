@@ -11,15 +11,29 @@
         <!-- Header -->
         <div class="flex items-center justify-between mb-8">
             <h1 class="text-3xl font-bold">⚙️ Settings</h1>
+            {% if current_projections %}
             <a href="/" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
                 ← Back to Dashboard
             </a>
+            {% endif %}
         </div>
+        
+        {% if not current_projections %}
+        <div class="bg-blue-900/50 border border-blue-700 rounded-lg p-6 mb-6">
+            <h2 class="text-xl font-bold mb-2">👋 Welcome to RimRunner!</h2>
+            <p class="text-gray-300 mb-4">
+                To get started, please upload your projections file. This file contains player stats and rankings that power all the analysis features.
+            </p>
+            <p class="text-sm text-gray-400">
+                After uploading, you'll be able to connect your Yahoo Fantasy account and sync your leagues.
+            </p>
+        </div>
+        {% endif %}
 
         <!-- Upload Projections -->
         <div class="bg-gray-800 rounded-lg p-6 mb-6">
             <h2 class="text-xl font-bold mb-4">📊 Upload Projections</h2>
-            <p class="text-gray-400 mb-4">Upload your own projections file (Excel .xls or .xlsx format)</p>
+            <p class="text-gray-400 mb-4">Upload your own projections file (Excel .xls or .xlsx format, max 1MB)</p>
             
             <form action="/upload-projections" method="POST" enctype="multipart/form-data" class="space-y-4">
                 <div>

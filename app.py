@@ -99,6 +99,17 @@ def get_projections():
 @login_required
 def index():
     """Main dashboard page."""
+    # Check if projections file exists
+    projections_exists = False
+    for ext in ['.xls', '.xlsx', '.csv']:
+        if os.path.exists('projections' + ext):
+            projections_exists = True
+            break
+    
+    if not projections_exists:
+        flash('Please upload a projections file to get started', 'error')
+        return redirect(url_for('settings'))
+    
     # Check if Yahoo is connected
     if not current_user.yahoo_connected:
         return render_template('connect_yahoo.html')
@@ -228,6 +239,17 @@ def auth_google_callback():
         db.session.commit()
         
         login_user(user)
+        
+        # Check if projections file exists
+        projections_exists = False
+        for ext in ['.xls', '.xlsx', '.csv']:
+            if os.path.exists('projections' + ext):
+                projections_exists = True
+                break
+        
+        if not projections_exists:
+            flash('Welcome! Please upload a projections file to get started.', 'success')
+            return redirect(url_for('settings'))
         
         # Check if Yahoo is connected
         if not user.yahoo_connected:
@@ -516,7 +538,16 @@ def upload_projections():
         return redirect(url_for('settings'))
     
     if not file.filename.endswith(('.xls', '.xlsx')):
-        flash('Invalid file type. Please upload .xls or .xlsx', 'error')
+        flash('Invalid file type. Please upload .xls or .xlsx only', 'error')
+        return redirect(url_for('settings'))
+    
+    # Check file size (1MB = 1048576 bytes)
+    file.seek(0, os.SEEK_END)
+    file_size = file.tell()
+    file.seek(0)
+    
+    if file_size > 1048576:  # 1MB
+        flash('File too large. Maximum size is 1MB', 'error')
         return redirect(url_for('settings'))
     
     try:
@@ -532,6 +563,12 @@ def upload_projections():
         proj_df = get_projections()
         
         flash(f'Successfully uploaded projections with {len(proj_df)} players!', 'success')
+        
+        # If Yahoo not connected, redirect to connect page
+        if not current_user.yahoo_connected:
+            flash('Now connect your Yahoo Fantasy account to sync your leagues.', 'success')
+            return redirect(url_for('index'))
+        
     except Exception as e:
         flash(f'Error uploading file: {str(e)}', 'error')
         import traceback

@@ -43,6 +43,19 @@ def get_all_user_leagues(persist_key=''):
 
 def load_projections():
     """Load projections with z-scores from Excel or CSV file."""
+    # Check if file exists
+    if not os.path.exists(PROJECTIONS_FILE):
+        # Try alternate extensions
+        for ext in ['.xlsx', '.xls', '.csv']:
+            alt_file = 'projections' + ext
+            if os.path.exists(alt_file):
+                PROJECTIONS_FILE = alt_file
+                break
+        else:
+            raise FileNotFoundError(
+                "No projections file found. Please upload a projections file in Settings."
+            )
+    
     # Support both Excel and CSV formats
     if PROJECTIONS_FILE.endswith('.csv'):
         df = pd.read_csv(PROJECTIONS_FILE)
