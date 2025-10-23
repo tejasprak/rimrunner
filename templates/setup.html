@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Setup - RimRunner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-900 text-gray-100">
+    <div class="min-h-screen flex items-center justify-center px-4">
+        <div class="max-w-2xl w-full">
+            <div class="text-center mb-8">
+                <h1 class="text-6xl font-bold text-orange-500 mb-4">🏀 RimRunner</h1>
+                <p class="text-xl text-gray-400">Setup Required</p>
+            </div>
+
+            <div class="bg-gray-800 rounded-lg p-8 shadow-xl">
+                <h2 class="text-2xl font-bold mb-4 text-orange-400">🔐 Yahoo Authentication Required</h2>
+                
+                <p class="text-gray-300 mb-6">
+                    RimRunner needs Yahoo API credentials to access your fantasy leagues.
+                </p>
+
+                <div class="bg-yellow-900/30 border border-yellow-600 rounded-lg p-4 mb-6">
+                    <p class="text-yellow-200 text-sm">
+                        <strong>⚠️ Setup Required:</strong> The RimRunner administrator needs to configure Yahoo API credentials.
+                    </p>
+                </div>
+
+                <div class="bg-gray-700 rounded-lg p-6 mb-6">
+                    <h3 class="font-bold mb-3 text-orange-300">For RimRunner Administrator:</h3>
+                    <p class="text-sm text-gray-300 mb-3">Register RimRunner as a Yahoo App (one-time setup):</p>
+                    <ol class="list-decimal list-inside space-y-2 text-sm text-gray-300">
+                        <li>Go to <a href="https://developer.yahoo.com/apps/" target="_blank" class="text-blue-400 underline">Yahoo Developer Network</a></li>
+                        <li>Click "Create an App"</li>
+                        <li>Fill in the form:
+                            <ul class="list-disc list-inside ml-6 mt-2 text-xs text-gray-400">
+                                <li>Application Name: RimRunner</li>
+                                <li>Application Type: Web Application</li>
+                                <li>Redirect URI: <code class="bg-gray-800 px-2 py-1 rounded">https://localhost:8000/callback</code></li>
+                                <li>API Permissions: Fantasy Sports (Read)</li>
+                            </ul>
+                        </li>
+                        <li>Submit and copy your Client ID and Client Secret</li>
+                        <li>Configure credentials using one of these methods:</li>
+                    </ol>
+                </div>
+
+                <div class="bg-gray-700 rounded-lg p-6 mb-6">
+                    <h3 class="font-bold mb-3 text-orange-300">Option 1: Create .env file</h3>
+                    <p class="text-sm text-gray-300 mb-3">In the project root:</p>
+                    <pre class="bg-gray-900 p-4 rounded text-xs overflow-x-auto"><code>YAHOO_CLIENT_ID=your_client_id_here
+YAHOO_CLIENT_SECRET=your_client_secret_here</code></pre>
+                    
+                    <h3 class="font-bold mb-3 mt-4 text-orange-300">Option 2: Create config.json file</h3>
+                    <p class="text-sm text-gray-300 mb-3">In the project root:</p>
+                    <pre class="bg-gray-900 p-4 rounded text-xs overflow-x-auto"><code>{
+  "client_id": "your_client_id_here",
+  "client_secret": "your_client_secret_here"
+}</code></pre>
+                    
+                    <h3 class="font-bold mb-3 mt-4 text-orange-300">Option 3: Set environment variables</h3>
+                    <pre class="bg-gray-900 p-4 rounded text-xs overflow-x-auto"><code>export YAHOO_CLIENT_ID=your_client_id
+export YAHOO_CLIENT_SECRET=your_client_secret</code></pre>
+                </div>
+
+                <div class="bg-blue-900/30 border border-blue-600 rounded-lg p-4 mb-6">
+                    <p class="text-blue-200 text-sm">
+                        <strong>ℹ️ For Users:</strong> Once configured, you'll just click "Sign in with Yahoo" to authorize RimRunner to access your leagues. No app creation needed!
+                    </p>
+                </div>
+
+                <div class="mt-6 text-center">
+                    <button onclick="location.reload()" 
+                            class="px-6 py-3 bg-orange-600 hover:bg-orange-500 rounded-lg font-bold transition">
+                        ✓ I've configured the credentials
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>

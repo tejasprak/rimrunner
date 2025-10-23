@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RimRunner - Fantasy Basketball Dashboard</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .z-score-cell {
+            position: relative;
+        }
+
+        .z-score-gradient {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            opacity: 0.8;
+        }
+
+        .z-score-text {
+            position: relative;
+            z-index: 1;
+            color: white;
+            text-shadow: 0 0 3px rgba(0, 0, 0, 0.9), 0 0 5px rgba(0, 0, 0, 0.7);
+        }
+
+        /* Light mode card styling */
+        body.bg-gray-100 .bg-gray-800 {
+            background-color: white !important;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+
+<body class="bg-gray-900 text-gray-100 transition-colors duration-200" id="app-body">
+    <div class="container mx-auto px-4 py-8">
+        <header class="mb-8 flex justify-between items-center">
+            <div>
+                <h1 class="text-4xl font-bold text-orange-500 mb-2">🏀 RimRunner</h1>
+                <p class="text-sm text-gray-400">Fantasy Basketball Analytics</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="openSettings()" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg transition">
+                    ⚙️ Settings
+                </button>
+                <button onclick="refreshCLI()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg transition">
+                    🔄 Refresh CLI
+                </button>
+                <button onclick="toggleTheme()" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
+                    <span id="theme-icon">🌙</span> <span id="theme-text">Dark</span>
+                </button>
+                <a href="/logout" class="px-4 py-2 bg-red-600 hover:bg-red-500 rounded-lg transition inline-block">
+                    🚪 Logout
+                </a>
+            </div>
+        </header>
+
+        <!-- Settings Modal -->
+        <div id="settings-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+            <div class="bg-gray-800 rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-bold text-orange-400">⚙️ Settings</h2>
+                    <button onclick="closeSettings()" class="text-gray-400 hover:text-white text-2xl">&times;</button>
+                </div>
+                
+                <!-- Nickname -->
+                <div class="mb-6">
+                    <label class="block text-sm font-bold mb-2">Your Nickname (optional)</label>
+                    <input type="text" id="user-nickname" placeholder="Enter your nickname..." 
+                        class="w-full px-3 py-2 bg-gray-700 rounded border border-gray-600 focus:border-orange-500 focus:outline-none">
+                    <p class="text-xs text-gray-400 mt-1">This will be displayed instead of your Yahoo username</p>
+                </div>
+
+                <!-- Hidden Leagues -->
+                <div class="mb-6">
+                    <label class="block text-sm font-bold mb-2">Hidden Leagues</label>
+                    <div id="hidden-leagues-list" class="space-y-2 mb-2"></div>
+                    <p class="text-xs text-gray-400">Click the eye icon on league cards to hide/show them</p>
+                </div>
+
+                <!-- League Order -->
+                <div class="mb-6">
+                    <label class="block text-sm font-bold mb-2">League Order</label>
+                    <div id="league-order-list" class="space-y-2"></div>
+                    <p class="text-xs text-gray-400 mt-2">Drag to reorder your leagues</p>
+                </div>
+
+                <div class="flex gap-2">
+                    <button onclick="saveSettings()" class="flex-1 px-4 py-2 bg-orange-600 hover:bg-orange-500 rounded-lg transition">
+                        Save Settings
+                    </button>
+                    <button onclick="resetSettings()" class="px-4 py-2 bg-red-600 hover:bg-red-500 rounded-lg transition">
+                        Reset All
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-4 flex gap-2">
+            <button onclick="toggleLeagueList()" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
+                <span id="league-toggle-icon">▼</span> <span id="league-toggle-text">Hide Leagues</span>
+            </button>
+            <a href="/portfolio" class="px-4 py-2 bg-green-600 hover:bg-green-500 rounded-lg transition inline-block">
+                📊 Portfolio
+            </a>
+            <a href="/draft" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg transition inline-block">
+                🎯 Draft
+            </a>
+        </div>
+
+        <div id="league-list" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mb-6">
+            {% for league in leagues %}
+            <div class="league-card relative overflow-hidden rounded-lg cursor-pointer shadow-md hover:shadow-xl transition-shadow"
+                data-league-id="{{ league.league_id }}"
+                onclick="selectLeague('{{ league.league_id }}')">
+                <!-- Gradient Background with better contrast -->
+                <div class="absolute inset-0 bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-700"></div>
+
+                <!-- Content -->
+                <div class="relative p-3">
+                    {% if league.my_team %}
+                    <!-- Header: Team Name and Record -->
+                    <div class="flex items-start justify-between mb-1">
+                        <h3 class="text-base font-bold text-white truncate flex-1 pr-2">
+                            {{ league.my_team.team_name }}
+                        </h3>
+                        <span class="text-sm font-bold text-yellow-300 whitespace-nowrap">
+                            {{ league.my_team.actual_record }}
+                        </span>
+                    </div>
+
+                    <!-- League Name (subtext) -->
+                    <p class="text-xs text-blue-100 truncate mb-2">{{ league.league_name }}</p>
+
+                    <!-- Projection and Win Rate -->
+                    <div class="text-xs text-white/90 flex items-center justify-between">
+                        <span>
+                            Proj: <span class="font-bold text-yellow-300">{{ league.my_team.projected_rank }}{{
+                                'st' if league.my_team.projected_rank == 1 else ('nd' if
+                                league.my_team.projected_rank == 2 else ('rd' if league.my_team.projected_rank == 3
+                                else 'th')) }}</span>
+                        </span>
+                        {% if league.my_team.win_pct %}
+                        <span class="font-bold text-white">{{ (league.my_team.win_pct * 100) | round(1)
+                            }}%</span>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <h3 class="text-base font-bold text-white">
+                        {{ league.league_name }}
+                    </h3>
+                    {% endif %}
+
+                    {% if league.error %}
+                    <p class="text-red-300 text-xs mt-1">⚠️ {{ league.error }}</p>
+                    {% endif %}
+                </div>
+
+                <!-- Hover shine effect -->
+                <div
+                    class="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent transform -skew-x-12 -translate-x-full hover:translate-x-full transition-transform duration-500">
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div id="league-detail" class="mt-8 hidden">
+            <button onclick="closeLeague()" class="mb-4 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded">
+                ← Back to Leagues
+            </button>
+
+            <!-- Current Team Projections (Full Width) -->
+            <div class="bg-gray-800 rounded-lg p-6 mb-6 shadow-lg">
+                <h2 class="text-2xl font-bold mb-4 text-orange-400">📊 Current Team Projections</h2>
+                <div id="z-score-content" class="overflow-x-auto"></div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                <!-- Standings -->
+                <div class="bg-gray-800 rounded-lg p-6 shadow-lg">
+                    <h2 class="text-2xl font-bold mb-4 text-orange-400">📊 Standings</h2>
+                    <div id="standings-content" class="space-y-2 max-h-[600px] overflow-y-auto"></div>
+                </div>
+
+                <!-- Current Matchup -->
+                <div class="bg-gray-800 rounded-lg p-6 shadow-lg">
+                    <h2 class="text-2xl font-bold mb-4 text-orange-400">⚔️ Current Matchup</h2>
+                    <div id="matchup-content" class="max-h-[600px] overflow-y-auto"></div>
+                </div>
+
+                <!-- Transactions -->
+                <div class="bg-gray-800 rounded-lg p-6 shadow-lg">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-2xl font-bold text-orange-400">📝 Transactions</h2>
+                        <label class="flex items-center cursor-pointer">
+                            <input type="checkbox" id="filter-my-team" class="mr-2">
+                            <span class="text-xs">My Team</span>
+                        </label>
+                    </div>
+                    <div id="transactions-content" class="space-y-2 max-h-[600px] overflow-y-auto"></div>
+                </div>
+            </div>
+
+            <!-- My Team Roster (Full Width) -->
+            <div class="bg-gray-800 rounded-lg p-6 mb-6 shadow-lg">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-bold text-orange-400">🏀 My Team Roster</h2>
+                    <button onclick="toggleRosterView()"
+                        class="px-4 py-2 bg-orange-600 hover:bg-orange-500 rounded-lg transition text-sm">
+                        <span id="roster-toggle-text">Show Stats</span>
+                    </button>
+                </div>
+                <div id="my-team-content" class="overflow-x-auto"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Settings Management
+        const SETTINGS_KEY = 'rimrunner_settings';
+        
+        function getSettings() {
+            const stored = localStorage.getItem(SETTINGS_KEY);
+            return stored ? JSON.parse(stored) : {
+                nickname: '',
+                hiddenLeagues: [],
+                leagueOrder: []
+            };
+        }
+        
+        function saveSettingsToStorage(settings) {
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+        }
+        
+        function openSettings() {
+            const settings = getSettings();
+            document.getElementById('user-nickname').value = settings.nickname || '';
+            document.getElementById('settings-modal').classList.remove('hidden');
+            document.getElementById('settings-modal').classList.add('flex');
+            loadSettingsUI();
+        }
+        
+        function closeSettings() {
+            document.getElementById('settings-modal').classList.add('hidden');
+            document.getElementById('settings-modal').classList.remove('flex');
+        }
+        
+        function saveSettings() {
+            const settings = getSettings();
+            settings.nickname = document.getElementById('user-nickname').value;
+            saveSettingsToStorage(settings);
+            closeSettings();
+            // Apply settings immediately without refresh
+            applyLeagueVisibility();
+            alert('Settings saved!');
+        }
+        
+        function applyLeagueVisibility() {
+            const settings = getSettings();
+            const leagueCards = document.querySelectorAll('.league-card');
+            
+            leagueCards.forEach(card => {
+                const leagueId = card.getAttribute('data-league-id');
+                if (settings.hiddenLeagues.includes(leagueId)) {
+                    card.style.display = 'none';
+                } else {
+                    card.style.display = '';
+                }
+            });
+        }
+        
+        // Apply league visibility on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            applyLeagueVisibility();
+        });
+
+
+        
+        function resetSettings() {
+            if (confirm('Are you sure you want to reset all settings?')) {
+                localStorage.removeItem(SETTINGS_KEY);
+                closeSettings();
+                location.reload();
+            }
+        }
+        
+        function toggleLeagueVisibility(leagueId) {
+            const settings = getSettings();
+            const index = settings.hiddenLeagues.indexOf(leagueId);
+            if (index > -1) {
+                settings.hiddenLeagues.splice(index, 1);
+            } else {
+                settings.hiddenLeagues.push(leagueId);
+            }
+            saveSettingsToStorage(settings);
+            location.reload();
+        }
+        
+        function loadSettingsUI() {
+            const settings = getSettings();
+            const leagueListDiv = document.getElementById('league-list');
+            
+            if (!leagueListDiv) {
+                document.getElementById('hidden-leagues-list').innerHTML = 
+                    '<p class="text-sm text-gray-400">Loading leagues...</p>';
+                return;
+            }
+            
+            // Get all league cards
+            const leagueCards = leagueListDiv.querySelectorAll('[onclick^="selectLeague"]');
+            
+            if (leagueCards.length === 0) {
+                document.getElementById('hidden-leagues-list').innerHTML = 
+                    '<p class="text-sm text-gray-400">No leagues found</p>';
+                return;
+            }
+            
+            // Build league list with checkboxes
+            let html = '<div class="space-y-2">';
+            leagueCards.forEach(card => {
+                const onclick = card.getAttribute('onclick');
+                const leagueId = onclick.match(/selectLeague\('([^']+)'\)/)[1];
+                const teamName = card.querySelector('h3')?.textContent?.trim() || 'Unknown League';
+                const leagueName = card.querySelector('p.text-xs')?.textContent?.trim() || '';
+                const isHidden = settings.hiddenLeagues.includes(leagueId);
+                
+                html += `
+                    <label class="flex items-center p-2 bg-gray-700 rounded hover:bg-gray-600 cursor-pointer">
+                        <input type="checkbox" 
+                            class="mr-3 w-4 h-4" 
+                            ${isHidden ? '' : 'checked'}
+                            onchange="toggleLeagueInSettings('${leagueId}')">
+                        <div class="flex-1">
+                            <div class="font-semibold text-sm">${teamName}</div>
+                            <div class="text-xs text-gray-400">${leagueName}</div>
+                        </div>
+                        <span class="text-xs ${isHidden ? 'text-red-400' : 'text-green-400'}">
+                            ${isHidden ? '👁️ Hidden' : '✓ Visible'}
+                        </span>
+                    </label>
+                `;
+            });
+            html += '</div>';
+            
+            document.getElementById('hidden-leagues-list').innerHTML = html;
+            document.getElementById('league-order-list').innerHTML = 
+                '<p class="text-sm text-gray-400">Drag-and-drop ordering coming soon</p>';
+        }
+        
+        function toggleLeagueInSettings(leagueId) {
+            const settings = getSettings();
+            const index = settings.hiddenLeagues.indexOf(leagueId);
+            if (index > -1) {
+                settings.hiddenLeagues.splice(index, 1);
+            } else {
+                settings.hiddenLeagues.push(leagueId);
+            }
+            saveSettingsToStorage(settings);
+            // Reload the settings UI to update the status
+            loadSettingsUI();
+        }
+
+        // Theme toggle
+        let isDark = true;
+
+        function toggleTheme() {
+            isDark = !isDark;
+            const body = document.getElementById('app-body');
+            const icon = document.getElementById('theme-icon');
+            const text = document.getElementById('theme-text');
+
+            if (isDark) {
+                body.className = 'bg-gray-900 text-gray-100 transition-colors duration-200';
+                icon.textContent = '🌙';
+                text.textContent = 'Dark';
+            } else {
+                body.className = 'bg-gray-100 text-gray-900 transition-colors duration-200';
+                icon.textContent = '☀️';
+                text.textContent = 'Light';
+            }
+            // Re-render everything to update colors
+            if (window.currentLeagueId) {
+                selectLeague(window.currentLeagueId);
+            }
+        }
+
+        function getZScoreColor(z, isDark) {
+            // Clamp z-score between -2 and 2 for color mapping
+            const clamped = Math.max(-2, Math.min(2, z));
+            const normalized = (clamped + 2) / 4; // 0 to 1 (0 = red, 0.5 = gray, 1 = green)
+
+            // Green → Gray → Red gradient
+            let r, g, b;
+            if (normalized > 0.5) {
+                // Gray to Green (0.5 to 1.0)
+                const t = (normalized - 0.5) * 2; // 0 to 1
+                r = Math.round(128 * (1 - t) + 34 * t);
+                g = Math.round(128 * (1 - t) + 197 * t);
+                b = Math.round(128 * (1 - t) + 94 * t);
+            } else {
+                // Red to Gray (0 to 0.5)
+                const t = normalized * 2; // 0 to 1
+                r = Math.round(220 * (1 - t) + 128 * t);
+                g = Math.round(38 * (1 - t) + 128 * t);
+                b = Math.round(38 * (1 - t) + 128 * t);
+            }
+
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+
+        function closeLeague() {
+            document.getElementById('league-detail').classList.add('hidden');
+        }
+
+        function refreshCLI() {
+            console.log('🔄 Forcing CLI refresh...');
+            console.log('📊 Current page state:', {
+                leagueDetailVisible: !document.getElementById('league-detail').classList.contains('hidden'),
+                timestamp: new Date().toISOString()
+            });
+            // Force a console clear and log
+            console.clear();
+            console.log('✅ CLI Refreshed at', new Date().toLocaleTimeString());
+            console.log('💡 Check your Flask terminal for backend logs');
+            alert('CLI refreshed! Check browser console (F12) and Flask terminal.');
+        }
+
+        let showStats = false;
+        function toggleRosterView() {
+            showStats = !showStats;
+            document.getElementById('roster-toggle-text').textContent = showStats ? 'Show Z-Scores' : 'Show Stats';
+            // Re-render the roster table
+            if (window.currentTeamData) {
+                renderMyTeamRoster(window.currentTeamData);
+            }
+        }
+
+        function toggleLeagueList() {
+            const list = document.getElementById('league-list');
+            const icon = document.getElementById('league-toggle-icon');
+            const text = document.getElementById('league-toggle-text');
+
+            if (list.classList.contains('hidden')) {
+                list.classList.remove('hidden');
+                icon.textContent = '▼';
+                text.textContent = 'Hide Leagues';
+            } else {
+                list.classList.add('hidden');
+                icon.textContent = '▶';
+                text.textContent = 'Show Leagues';
+            }
+        }
+
+        let sortColumn = 'total_value';
+        let sortDirection = 'desc';
+        let teamSortColumn = 'win_pct';
+        let teamSortDirection = 'desc';
+
+        function selectLeague(leagueId) {
+            window.currentLeagueId = leagueId;
+            console.log('Selected league:', leagueId);
+            document.getElementById('league-detail').classList.remove('hidden');
+
+            fetch(`/api/league/${leagueId}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.error) {
+                        alert('Error: ' + data.error);
+                        return;
+                    }
+
+                    // Render standings
+                    const standingsHtml = data.standings.map(team => `
+                        <div class="flex justify-between items-center p-2 ${team.manager.toLowerCase().includes('tejas') ? 'bg-orange-900/30 border-l-4 border-orange-500' : 'bg-gray-700/50'}">
+                            <div>
+                                <span class="font-bold text-gray-300">${team.rank}.</span>
+                                <span class="ml-2">${team.team_name}</span>
+                                <span class="text-sm text-gray-400 ml-2">(${team.manager})</span>
+                            </div>
+                            <div class="text-sm">
+                                <span class="text-green-400">${team.wins}W</span>
+                                <span class="text-red-400 ml-2">${team.losses}L</span>
+                                ${team.ties > 0 ? `<span class="text-gray-400 ml-2">${team.ties}T</span>` : ''}
+                            </div>
+                        </div>
+                    `).join('');
+                    document.getElementById('standings-content').innerHTML = standingsHtml;
+
+                    // Render matchup
+                    if (data.current_matchup.error) {
+                        document.getElementById('matchup-content').innerHTML =
+                            `<p class="text-gray-400">${data.current_matchup.error}</p>`;
+                    } else {
+                        const matchup = data.current_matchup;
+                        const categoriesHtml = matchup.categories ? matchup.categories.map(cat => {
+                            const myWinning = cat.my_score > cat.opp_score;
+                            const tied = cat.my_score === cat.opp_score;
+
+                            // Format stat display: actual (projected)
+                            const myStatDisplay = cat.my_actual !== null
+                                ? `${cat.my_actual} <span class="text-xs ${isDark ? 'text-gray-500' : 'text-gray-600'}">(${cat.my_projected})</span>`
+                                : cat.my_projected;
+                            const oppStatDisplay = cat.opp_actual !== null
+                                ? `${cat.opp_actual} <span class="text-xs ${isDark ? 'text-gray-500' : 'text-gray-600'}">(${cat.opp_projected})</span>`
+                                : cat.opp_projected;
+
+                            return `
+                                <div class="flex justify-between items-center py-2 border-b ${isDark ? 'border-gray-700' : 'border-gray-300'}">
+                                    <div class="text-right flex-1">
+                                        <div class="text-sm font-mono ${myWinning ? 'text-green-400' : tied ? 'text-gray-400' : 'text-red-400'}">
+                                            ${cat.my_score.toFixed(2)}
+                                        </div>
+                                        <div class="text-xs ${isDark ? 'text-gray-400' : 'text-gray-600'}">${myStatDisplay}</div>
+                                    </div>
+                                    <div class="text-center px-4">
+                                        <div class="font-bold text-xs">${cat.category}</div>
+                                    </div>
+                                    <div class="text-left flex-1">
+                                        <div class="text-sm font-mono ${!myWinning && !tied ? 'text-green-400' : tied ? 'text-gray-400' : 'text-red-400'}">
+                                            ${cat.opp_score.toFixed(2)}
+                                        </div>
+                                        <div class="text-xs ${isDark ? 'text-gray-400' : 'text-gray-600'}">${oppStatDisplay}</div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('') : '';
+
+                        const totalScore = matchup.total_score || { my_score: 0, opp_score: 0 };
+
+                        document.getElementById('matchup-content').innerHTML = `
+                            <div class="space-y-3">
+                                <div class="text-center text-gray-400 text-sm">
+                                    Week ${matchup.week}
+                                    ${matchup.has_live_stats ? '<span class="ml-2 text-green-400">● LIVE</span>' : '<span class="ml-2 text-orange-400">📊 Projected</span>'}
+                                </div>
+                                <div class="flex justify-between items-center mb-4">
+                                    <div class="text-center flex-1">
+                                        <div class="font-bold text-orange-400">${matchup.my_team.name}</div>
+                                        <div class="text-sm text-gray-400">${matchup.my_team.manager}</div>
+                                    </div>
+                                    <div class="text-xl font-bold text-gray-500">VS</div>
+                                    <div class="text-center flex-1">
+                                        <div class="font-bold">${matchup.opponent.name}</div>
+                                        <div class="text-sm text-gray-400">${matchup.opponent.manager}</div>
+                                    </div>
+                                </div>
+                                ${categoriesHtml}
+                                <div class="flex justify-between items-center pt-3 border-t-2 ${isDark ? 'border-orange-500' : 'border-orange-400'}">
+                                    <div class="text-lg font-bold ${totalScore.my_score > totalScore.opp_score ? 'text-green-400' : 'text-red-400'}">
+                                        ${totalScore.my_score}
+                                    </div>
+                                    <div class="text-sm font-bold ${isDark ? 'text-gray-400' : 'text-gray-600'}">TOTAL</div>
+                                    <div class="text-lg font-bold ${totalScore.opp_score > totalScore.my_score ? 'text-green-400' : 'text-red-400'}">
+                                        ${totalScore.opp_score}
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    // Store transactions globally for filtering
+                    window.allTransactions = data.transactions;
+                    window.myTeamName = data.my_team_analysis ? data.my_team_analysis.team_name : null;
+
+                    // Function to render transactions
+                    function renderTransactions(filterMyTeam = false) {
+                        const transactions = filterMyTeam
+                            ? window.allTransactions.filter(t => t.is_my_team)
+                            : window.allTransactions;
+
+                        if (transactions.length === 0) {
+                            document.getElementById('transactions-content').innerHTML =
+                                '<p class="text-gray-400 text-sm">📭 No transactions found</p>';
+                            return;
+                        }
+
+                        const txnHtml = transactions.map(txn => `
+                            <div class="p-3 ${isDark ? 'bg-gray-700/50' : 'bg-gray-200'} rounded text-sm">
+                                <div class="flex justify-between items-start mb-1">
+                                    <span class="font-semibold ${isDark ? 'text-orange-400' : 'text-orange-600'}">${txn.type}</span>
+                                    <span class="${isDark ? 'text-gray-400' : 'text-gray-600'} text-xs">${txn.timestamp}</span>
+                                </div>
+                                ${txn.team ? `<div class="text-xs ${isDark ? 'text-gray-500' : 'text-gray-600'} mb-1">${txn.team}</div>` : ''}
+                                ${txn.players.map(p => `
+                                    <div class="ml-2 flex items-center">
+                                        <span class="${p.transaction_type.toLowerCase().includes('add') ? 'text-green-400' : p.transaction_type.toLowerCase().includes('drop') ? 'text-red-400' : 'text-gray-400'}">
+                                            ${p.transaction_type.toLowerCase().includes('add') ? '+ ' : p.transaction_type.toLowerCase().includes('drop') ? '- ' : '↔ '}
+                                        </span>
+                                        <span>${p.name}</span>
+                                        ${p.transaction_type ? `<span class="ml-2 text-xs ${isDark ? 'text-gray-500' : 'text-gray-600'}">(${p.transaction_type})</span>` : ''}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `).join('');
+                        document.getElementById('transactions-content').innerHTML = txnHtml;
+                    }
+
+                    // Initial render
+                    renderTransactions(false);
+
+                    // Add event listener for filter toggle
+                    document.getElementById('filter-my-team').addEventListener('change', (e) => {
+                        renderTransactions(e.target.checked);
+                    });
+
+                    // Render my team roster
+                    if (data.my_team_analysis) {
+                        window.currentTeamData = data.my_team_analysis;
+                        renderMyTeamRoster(data.my_team_analysis);
+                    } else {
+                        document.getElementById('my-team-content').innerHTML =
+                            '<p class="text-gray-400">No team roster data available</p>';
+                    }
+
+                    // Render z-score analysis table
+                    window.teamZScores = data.team_z_scores;
+                    renderTeamProjections();
+                });
+        }
+
+        function sortTeamProjections(column) {
+            if (teamSortColumn === column) {
+                teamSortDirection = teamSortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                teamSortColumn = column;
+                teamSortDirection = 'desc';
+            }
+            renderTeamProjections();
+        }
+
+        function renderTeamProjections() {
+            if (window.teamZScores && window.teamZScores.length > 0) {
+                const sortedTeams = [...window.teamZScores].sort((a, b) => {
+                    let aVal, bVal;
+                    if (teamSortColumn === 'team_name') {
+                        aVal = a.team_name;
+                        bVal = b.team_name;
+                    } else if (teamSortColumn === 'win_pct') {
+                        aVal = a.win_pct;
+                        bVal = b.win_pct;
+                    } else {
+                        aVal = a.z_scores[teamSortColumn] || 0;
+                        bVal = b.z_scores[teamSortColumn] || 0;
+                    }
+
+                    if (typeof aVal === 'string') {
+                        return teamSortDirection === 'asc' ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+                    }
+                    return teamSortDirection === 'asc' ? aVal - bVal : bVal - aVal;
+                });
+
+                const getTeamSortIcon = (col) => {
+                    if (teamSortColumn === col) {
+                        return teamSortDirection === 'asc' ? ' ▲' : ' ▼';
+                    }
+                    return '';
+                };
+
+                const zScoreHtml = `
+                    <table class="w-full text-sm">
+                        <thead class="${isDark ? 'bg-gray-700' : 'bg-gray-200'}">
+                            <tr class="border-b ${isDark ? 'border-gray-700' : 'border-gray-300'}">
+                                <th class="text-left p-2">#</th>
+                                <th class="text-left p-2 cursor-pointer hover:bg-gray-600" onclick="sortTeamProjections('team_name')">Team${getTeamSortIcon('team_name')}</th>
+                                <th class="text-center p-2">W-L-T</th>
+                                <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortTeamProjections('win_pct')">Win%${getTeamSortIcon('win_pct')}</th>
+                                <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortTeamProjections('PTS')">PTS${getTeamSortIcon('PTS')}</th>
+                                <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortTeamProjections('REB')">REB${getTeamSortIcon('REB')}</th>
+                                <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortTeamProjections('AST')">AST${getTeamSortIcon('AST')}</th>
+                                <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortTeamProjections('STL')">STL${getTeamSortIcon('STL')}</th>
+                                <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortTeamProjections('BLK')">BLK${getTeamSortIcon('BLK')}</th>
+                                <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortTeamProjections('3PM')">3PM${getTeamSortIcon('3PM')}</th>
+                                <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortTeamProjections('FG%')">FG%${getTeamSortIcon('FG%')}</th>
+                                <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortTeamProjections('FT%')">FT%${getTeamSortIcon('FT%')}</th>
+                                <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortTeamProjections('TO')">TO${getTeamSortIcon('TO')}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${sortedTeams.map((team, idx) => `
+                                        <tr class="${team.manager.toLowerCase().includes('tejas') ? (isDark ? 'bg-orange-900/30' : 'bg-orange-100') : ''} ${isDark ? 'border-b border-gray-700/50' : 'border-b border-gray-200'}">
+                                            <td class="p-2 font-bold">${idx + 1}</td>
+                                            <td class="p-2">
+                                                <div class="font-bold">${team.team_name}</div>
+                                                <div class="text-xs ${isDark ? 'text-gray-400' : 'text-gray-600'}">${team.manager}</div>
+                                            </td>
+                                            <td class="text-center p-2 text-xs">${team.wins}-${team.losses}-${team.ties}</td>
+                                            <td class="text-center p-2 font-bold">${team.win_pct.toFixed(3)}</td>
+                                            ${['PTS', 'REB', 'AST', 'STL', 'BLK', '3PM', 'FG%', 'FT%', 'TO'].map(cat => {
+                    const z = team.z_scores[cat] || 0;
+                    const bgColor = getZScoreColor(z, isDark);
+                    const textColor = isDark ? 'text-white' : 'text-gray-900';
+                    return `
+                                                    <td class="text-center p-2 z-score-cell">
+                                                        <div class="z-score-gradient" style="background-color: ${bgColor};"></div>
+                                                        <div class="z-score-text ${textColor} font-semibold">${z.toFixed(2)}</div>
+                                                    </td>
+                                                `;
+                }).join('')}
+                                    </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+                document.getElementById('z-score-content').innerHTML = zScoreHtml;
+            } else {
+                document.getElementById('z-score-content').innerHTML =
+                    '<p class="text-gray-400">Error loading team rankings</p>';
+            }
+        }
+
+        function sortRoster(column) {
+            if (sortColumn === column) {
+                sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortColumn = column;
+                sortDirection = 'desc';
+            }
+            renderMyTeamRoster(window.currentTeamData);
+        }
+
+        function renderMyTeamRoster(data) {
+            if (data && !data.error && data.players) {
+                // Sort players
+                const sortedPlayers = [...data.players].sort((a, b) => {
+                    let aVal, bVal;
+                    if (sortColumn === 'name') {
+                        aVal = a.name;
+                        bVal = b.name;
+                    } else if (sortColumn === 'total_value') {
+                        aVal = a.total_value;
+                        bVal = b.total_value;
+                    } else if (sortColumn.includes('_z')) {
+                        const cat = sortColumn.replace('_z', '').toUpperCase();
+                        aVal = a.z_scores?.[cat] || 0;
+                        bVal = b.z_scores?.[cat] || 0;
+                    } else {
+                        aVal = a[sortColumn] || 0;
+                        bVal = b[sortColumn] || 0;
+                    }
+
+                    if (typeof aVal === 'string') {
+                        return sortDirection === 'asc' ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+                    }
+                    return sortDirection === 'asc' ? aVal - bVal : bVal - aVal;
+                });
+
+                const getSortIcon = (col) => {
+                    if (sortColumn === col) {
+                        return sortDirection === 'asc' ? ' ▲' : ' ▼';
+                    }
+                    return '';
+                };
+
+                const myTeamHtml = `
+                            <table class="w-full text-sm">
+                                <thead class="${isDark ? 'bg-gray-700' : 'bg-gray-200'}">
+                                    <tr class="border-b ${isDark ? 'border-gray-700' : 'border-gray-300'}">
+                                        <th class="text-left p-2">#</th>
+                                        <th class="text-left p-2 cursor-pointer hover:bg-gray-600" onclick="sortRoster('name')">Player${getSortIcon('name')}</th>
+                                        <th class="text-center p-2">Pos</th>
+                                        <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortRoster('games')">G${getSortIcon('games')}</th>
+                                        <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortRoster('mpg')">MPG${getSortIcon('mpg')}</th>
+                                        <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortRoster('total_value')">OVR${getSortIcon('total_value')}</th>
+                                        <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortRoster('PTS_z')">PTS${getSortIcon('PTS_z')}</th>
+                                        <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortRoster('REB_z')">REB${getSortIcon('REB_z')}</th>
+                                        <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortRoster('AST_z')">AST${getSortIcon('AST_z')}</th>
+                                        <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortRoster('STL_z')">STL${getSortIcon('STL_z')}</th>
+                                        <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortRoster('BLK_z')">BLK${getSortIcon('BLK_z')}</th>
+                                        <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortRoster('3PM_z')">3PM${getSortIcon('3PM_z')}</th>
+                                        <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortRoster('FG%_z')">FG%${getSortIcon('FG%_z')}</th>
+                                        <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortRoster('FT%_z')">FT%${getSortIcon('FT%_z')}</th>
+                                        <th class="text-center p-2 cursor-pointer hover:bg-gray-600" onclick="sortRoster('TO_z')">TO${getSortIcon('TO_z')}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${sortedPlayers.map((player, idx) => `
+                                        <tr class="${isDark ? 'border-b border-gray-700/50 hover:bg-gray-700/30' : 'border-b border-gray-200 hover:bg-gray-100'}">
+                                            <td class="p-2 font-bold">${idx + 1}</td>
+                                            <td class="p-2">
+                                                <div class="font-semibold">${player.name}</div>
+                                                <div class="text-xs ${isDark ? 'text-gray-500' : 'text-gray-600'}">${player.team}</div>
+                                            </td>
+                                            <td class="text-center p-2 text-xs">${player.position || '-'}</td>
+                                            <td class="text-center p-2">${player.games || 0}</td>
+                                            <td class="text-center p-2">${player.mpg || 0}</td>
+                                            <td class="text-center p-2 z-score-cell">
+                                                <div class="z-score-gradient" style="background-color: ${getZScoreColor(player.total_value || 0, isDark)};"></div>
+                                                <div class="z-score-text font-bold">${(player.total_value || 0).toFixed(2)}</div>
+                                            </td>
+                                            <td class="text-center p-2 z-score-cell">
+                                                <div class="z-score-gradient" style="background-color: ${getZScoreColor(player.z_scores?.PTS || 0, isDark)};"></div>
+                                                <div class="z-score-text font-semibold">${showStats ? (player.pts || 0) : (player.z_scores?.PTS || 0).toFixed(2)}</div>
+                                            </td>
+                                            <td class="text-center p-2 z-score-cell">
+                                                <div class="z-score-gradient" style="background-color: ${getZScoreColor(player.z_scores?.REB || 0, isDark)};"></div>
+                                                <div class="z-score-text font-semibold">${showStats ? (player.reb || 0) : (player.z_scores?.REB || 0).toFixed(2)}</div>
+                                            </td>
+                                            <td class="text-center p-2 z-score-cell">
+                                                <div class="z-score-gradient" style="background-color: ${getZScoreColor(player.z_scores?.AST || 0, isDark)};"></div>
+                                                <div class="z-score-text font-semibold">${showStats ? (player.ast || 0) : (player.z_scores?.AST || 0).toFixed(2)}</div>
+                                            </td>
+                                            <td class="text-center p-2 z-score-cell">
+                                                <div class="z-score-gradient" style="background-color: ${getZScoreColor(player.z_scores?.STL || 0, isDark)};"></div>
+                                                <div class="z-score-text font-semibold">${showStats ? (player.stl || 0) : (player.z_scores?.STL || 0).toFixed(2)}</div>
+                                            </td>
+                                            <td class="text-center p-2 z-score-cell">
+                                                <div class="z-score-gradient" style="background-color: ${getZScoreColor(player.z_scores?.BLK || 0, isDark)};"></div>
+                                                <div class="z-score-text font-semibold">${showStats ? (player.blk || 0) : (player.z_scores?.BLK || 0).toFixed(2)}</div>
+                                            </td>
+                                            <td class="text-center p-2 z-score-cell">
+                                                <div class="z-score-gradient" style="background-color: ${getZScoreColor(player.z_scores?.['3PM'] || 0, isDark)};"></div>
+                                                <div class="z-score-text font-semibold">${showStats ? (player.tpm || 0) : (player.z_scores?.['3PM'] || 0).toFixed(2)}</div>
+                                            </td>
+                                            <td class="text-center p-2 z-score-cell">
+                                                <div class="z-score-gradient" style="background-color: ${getZScoreColor(player.z_scores?.['FG%'] || 0, isDark)};"></div>
+                                                <div class="z-score-text font-semibold">${showStats ? (player.fg_pct || 0).toFixed(3) : (player.z_scores?.['FG%'] || 0).toFixed(2)}</div>
+                                            </td>
+                                            <td class="text-center p-2 z-score-cell">
+                                                <div class="z-score-gradient" style="background-color: ${getZScoreColor(player.z_scores?.['FT%'] || 0, isDark)};"></div>
+                                                <div class="z-score-text font-semibold">${showStats ? (player.ft_pct || 0).toFixed(3) : (player.z_scores?.['FT%'] || 0).toFixed(2)}</div>
+                                            </td>
+                                            <td class="text-center p-2 z-score-cell">
+                                                <div class="z-score-gradient" style="background-color: ${getZScoreColor(player.z_scores?.TO || 0, isDark)};"></div>
+                                                <div class="z-score-text font-semibold">${showStats ? (player.to || 0) : (player.z_scores?.TO || 0).toFixed(2)}</div>
+                                            </td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        `;
+                document.getElementById('my-team-content').innerHTML = myTeamHtml;
+            } else {
+                document.getElementById('my-team-content').innerHTML =
+                    `<p class="text-gray-400">Error loading team roster: ${data?.error || 'No data'}</p>`;
+            }
+        }
+
+        // Render z-score analysis table
+        if (data.team_z_scores && data.team_z_scores.length > 0) {
+            const zScoreHtml = `
+                            <table class="w-full text-sm">
+                                <thead>
+                                    <tr class="border-b ${isDark ? 'border-gray-700' : 'border-gray-300'}">
+                                        <th class="text-left p-2">Rank</th>
+                                        <th class="text-left p-2">Team</th>
+                                        <th class="text-center p-2">W-L-T</th>
+                                        <th class="text-center p-2">Win%</th>
+                                        <th class="text-center p-2">PTS</th>
+                                        <th class="text-center p-2">REB</th>
+                                        <th class="text-center p-2">AST</th>
+                                        <th class="text-center p-2">STL</th>
+                                        <th class="text-center p-2">BLK</th>
+                                        <th class="text-center p-2">3PM</th>
+                                        <th class="text-center p-2">FG%</th>
+                                        <th class="text-center p-2">FT%</th>
+                                        <th class="text-center p-2">TO</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${data.team_z_scores.map((team, idx) => `
+                                        <tr class="${team.manager.toLowerCase().includes('tejas') ? (isDark ? 'bg-orange-900/30' : 'bg-orange-100') : ''} ${isDark ? 'border-b border-gray-700/50' : 'border-b border-gray-200'}">
+                                            <td class="p-2 font-bold">${idx + 1}</td>
+                                            <td class="p-2">
+                                                <div class="font-bold">${team.team_name}</div>
+                                                <div class="text-xs ${isDark ? 'text-gray-400' : 'text-gray-600'}">${team.manager}</div>
+                                            </td>
+                                            <td class="text-center p-2 text-xs">${team.wins}-${team.losses}-${team.ties}</td>
+                                            <td class="text-center p-2 font-bold">${team.win_pct.toFixed(3)}</td>
+                                            ${['PTS', 'REB', 'AST', 'STL', 'BLK', '3PM', 'FG%', 'FT%', 'TO'].map(cat => {
+                const z = team.z_scores[cat] || 0;
+                const bgColor = getZScoreColor(z, isDark);
+                const textColor = isDark ? 'text-white' : 'text-gray-900';
+                return `
+                                                    <td class="text-center p-2 z-score-cell">
+                                                        <div class="z-score-gradient" style="background-color: ${bgColor};"></div>
+                                                        <div class="z-score-text ${textColor} font-semibold">${z.toFixed(2)}</div>
+                                                    </td>
+                                                `;
+            }).join('')}
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        `;
+            document.getElementById('z-score-content').innerHTML = zScoreHtml;
+        } else {
+            document.getElementById('z-score-content').innerHTML =
+                '<p class="text-gray-400">Error loading team rankings</p>';
+        }
+    </script>
+</body>
+
+</html>

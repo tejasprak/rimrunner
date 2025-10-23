@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portfolio - RimRunner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .player-card {
+            transition: transform 0.2s;
+        }
+        .player-card:hover {
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+
+<body class="bg-gray-900 text-gray-100" id="app-body">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="mb-8">
+            <div class="flex justify-between items-center mb-4">
+                <div>
+                    <h1 class="text-4xl font-bold text-orange-500 mb-2">📊 My Portfolio</h1>
+                    <p class="text-sm text-gray-400">Player holdings across all leagues</p>
+                </div>
+                <div class="flex gap-2">
+                    <a href="/" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
+                        ← Leagues
+                    </a>
+                    <a href="/draft" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg transition">
+                        🎯 Draft
+                    </a>
+                    <button onclick="toggleTheme()" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
+                        <span id="theme-icon">🌙</span> <span id="theme-text">Dark</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Loading State -->
+        <div id="loading" class="text-center py-20">
+            <div class="text-2xl text-gray-400">Loading portfolio...</div>
+        </div>
+
+        <!-- Portfolio Content -->
+        <div id="portfolio-content" class="hidden">
+            <!-- Info Banner -->
+            <div id="excluded-banner" class="hidden bg-blue-900/50 border border-blue-700 rounded-lg p-4 mb-6">
+                <div class="flex items-center gap-2">
+                    <span class="text-blue-300">ℹ️</span>
+                    <span class="text-sm text-blue-200">
+                        <span id="excluded-count">0</span> league(s) excluded from portfolio analysis.
+                        <a href="/" class="underline hover:text-blue-100">Manage in Settings</a>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+                <div class="bg-gradient-to-br from-blue-600 to-blue-800 rounded-lg p-6">
+                    <div class="text-blue-200 text-sm mb-1">Total Players</div>
+                    <div class="text-3xl font-bold" id="total-players">0</div>
+                </div>
+                <div class="bg-gradient-to-br from-purple-600 to-purple-800 rounded-lg p-6">
+                    <div class="text-purple-200 text-sm mb-1">Shared Holdings</div>
+                    <div class="text-3xl font-bold" id="shared-players">0</div>
+                </div>
+                <div class="bg-gradient-to-br from-green-600 to-green-800 rounded-lg p-6">
+                    <div class="text-green-200 text-sm mb-1">Total Value</div>
+                    <div class="text-3xl font-bold" id="total-value">0</div>
+                </div>
+                <div class="bg-gradient-to-br from-orange-600 to-orange-800 rounded-lg p-6">
+                    <div class="text-orange-200 text-sm mb-1">Avg Value/Player</div>
+                    <div class="text-3xl font-bold" id="avg-value">0</div>
+                </div>
+            </div>
+
+            <!-- Value Chart -->
+            <div class="bg-gray-800 rounded-lg p-6 mb-8">
+                <h3 class="text-xl font-bold mb-4 text-orange-400">Top 15 Players by Value</h3>
+                <canvas id="value-chart" style="max-height: 400px;"></canvas>
+            </div>
+
+            <!-- Filters -->
+            <div class="bg-gray-800 rounded-lg p-4 mb-6">
+                <div class="flex gap-4 items-center flex-wrap">
+                    <label class="flex items-center">
+                        <input type="checkbox" id="filter-shared" class="mr-2" onchange="applyFilters()">
+                        <span class="text-sm">Show only shared holdings (2+ leagues)</span>
+                    </label>
+                    <select id="sort-by" class="px-3 py-2 bg-gray-700 rounded border border-gray-600" onchange="applyFilters()">
+                        <option value="ownership">Sort by Ownership</option>
+                        <option value="value">Sort by Value</option>
+                        <option value="name">Sort by Name</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Player Cards -->
+            <div id="players-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Players will be inserted here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isDark = true;
+        let portfolioData = null;
+        let valueChart = null;
+
+        // Get settings from localStorage
+        const SETTINGS_KEY = 'rimrunner_settings';
+        function getSettings() {
+            const stored = localStorage.getItem(SETTINGS_KEY);
+            return stored ? JSON.parse(stored) : {
+                nickname: '',
+                hiddenLeagues: [],
+                leagueOrder: []
+            };
+        }
+
+        function toggleTheme() {
+            isDark = !isDark;
+            const body = document.getElementById('app-body');
+            const icon = document.getElementById('theme-icon');
+            const text = document.getElementById('theme-text');
+
+            if (isDark) {
+                body.className = 'bg-gray-900 text-gray-100';
+                icon.textContent = '🌙';
+                text.textContent = 'Dark';
+            } else {
+                body.className = 'bg-gray-100 text-gray-900';
+                icon.textContent = '☀️';
+                text.textContent = 'Light';
+            }
+        }
+
+        // Load portfolio and draft data
+        const settings = getSettings();
+        const hiddenLeaguesParam = settings.hiddenLeagues.join(',');
+        const portfolioUrl = `/api/portfolio${hiddenLeaguesParam ? '?hidden_leagues=' + encodeURIComponent(hiddenLeaguesParam) : ''}`;
+        const draftUrl = `/api/draft-results${hiddenLeaguesParam ? '?hidden_leagues=' + encodeURIComponent(hiddenLeaguesParam) : ''}`;
+        
+        Promise.all([
+            fetch(portfolioUrl).then(res => res.json()),
+            fetch(draftUrl).then(res => res.json())
+        ])
+            .then(([portfolioData, draftData]) => {
+                if (portfolioData.error) {
+                    alert('Error: ' + portfolioData.error);
+                    return;
+                }
+                
+                // Merge draft info into portfolio
+                if (draftData.player_draft_info) {
+                    portfolioData.portfolio.forEach(player => {
+                        const draftInfo = draftData.player_draft_info[player.player_name.toLowerCase()];
+                        if (draftInfo) {
+                            player.draft_info = draftInfo;
+                        }
+                    });
+                }
+                
+                window.portfolioData = portfolioData;
+                renderPortfolio(portfolioData);
+            })
+            .catch(err => {
+                console.error('Error:', err);
+                alert('Failed to load portfolio');
+            });
+
+        function renderPortfolio(data) {
+            document.getElementById('loading').classList.add('hidden');
+            document.getElementById('portfolio-content').classList.remove('hidden');
+
+            // Show excluded leagues banner if any
+            const settings = getSettings();
+            if (settings.hiddenLeagues.length > 0) {
+                document.getElementById('excluded-banner').classList.remove('hidden');
+                document.getElementById('excluded-count').textContent = settings.hiddenLeagues.length;
+            }
+
+            // Summary stats
+            const sharedPlayers = data.portfolio.filter(p => p.ownership_count > 1).length;
+            const totalValue = data.portfolio.reduce((sum, p) => sum + (p.stats.total_value || 0), 0);
+            const avgValue = data.total_players > 0 ? totalValue / data.total_players : 0;
+
+            document.getElementById('total-players').textContent = data.total_players;
+            document.getElementById('shared-players').textContent = sharedPlayers;
+            document.getElementById('total-value').textContent = totalValue.toFixed(1);
+            document.getElementById('avg-value').textContent = avgValue.toFixed(1);
+
+            // Render chart
+            renderValueChart(data.portfolio);
+
+            // Render player cards
+            renderPlayerCards(data.portfolio);
+        }
+
+        function renderValueChart(portfolio) {
+            const top15 = portfolio
+                .filter(p => p.stats.total_value && p.stats.total_value !== 0)
+                .sort((a, b) => b.stats.total_value - a.stats.total_value)
+                .slice(0, 15);
+
+            const ctx = document.getElementById('value-chart').getContext('2d');
+            if (valueChart) valueChart.destroy();
+            
+            // Create gradient
+            const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+            gradient.addColorStop(0, '#F97316');
+            gradient.addColorStop(1, '#EA580C');
+            
+            valueChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: top15.map(p => {
+                        const parts = p.player_name.split(' ');
+                        return parts.length > 1 ? parts[0][0] + '. ' + parts[parts.length - 1] : p.player_name;
+                    }),
+                    datasets: [{
+                        label: 'Total Value (Z-Score Sum)',
+                        data: top15.map(p => p.stats.total_value),
+                        backgroundColor: gradient,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            ticks: { color: '#9CA3AF', font: { size: 12 } },
+                            grid: { color: '#374151' }
+                        },
+                        y: {
+                            ticks: { color: '#9CA3AF', font: { size: 11 } },
+                            grid: { display: false }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return 'Value: ' + context.parsed.x.toFixed(2);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderPlayerCards(portfolio) {
+            const container = document.getElementById('players-grid');
+            
+            const html = portfolio.map(player => {
+                const ownershipColor = player.ownership_count > 2 ? 'bg-red-600' : 
+                                      player.ownership_count > 1 ? 'bg-orange-600' : 'bg-gray-600';
+                
+                const valueColor = player.stats.total_value > 5 ? 'text-green-400' :
+                                  player.stats.total_value > 2 ? 'text-yellow-400' : 'text-gray-400';
+                
+                return `
+                    <div class="player-card bg-gray-800 rounded-lg p-4 border-l-4 ${player.ownership_count > 1 ? 'border-orange-500' : 'border-gray-700'}">
+                        <div class="flex justify-between items-start mb-3">
+                            <div class="flex-1">
+                                <h4 class="font-bold text-lg">${player.player_name}</h4>
+                                <div class="text-sm text-gray-400 mt-1">
+                                    ${player.stats.ppg || 0} PPG • ${player.stats.rpg || 0} RPG • ${player.stats.apg || 0} APG
+                                </div>
+                            </div>
+                            <div class="flex flex-col items-end gap-1">
+                                <span class="${ownershipColor} px-2 py-1 rounded text-xs font-bold">
+                                    ${player.ownership_count}x
+                                </span>
+                                <span class="${valueColor} text-sm font-bold">
+                                    ${player.stats.total_value ? player.stats.total_value.toFixed(1) : '0.0'} val
+                                </span>
+                            </div>
+                        </div>
+                        <div class="space-y-1">
+                            ${player.leagues.map(league => {
+                                // Find draft info for this league
+                                const draftInfo = player.draft_info ? 
+                                    player.draft_info.find(d => d.league_id === league.league_id) : null;
+                                const draftText = draftInfo ? 
+                                    ` • Rd ${draftInfo.round}, Pick ${draftInfo.pick_number}` : '';
+                                
+                                return `
+                                    <div class="text-xs text-gray-500 flex items-center">
+                                        <span class="w-2 h-2 bg-blue-500 rounded-full mr-2"></span>
+                                        ${league.team_name}${draftText}
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            container.innerHTML = html;
+        }
+
+        function applyFilters() {
+            if (!portfolioData) return;
+            
+            let filtered = [...portfolioData.portfolio];
+            
+            // Filter by shared holdings
+            if (document.getElementById('filter-shared').checked) {
+                filtered = filtered.filter(p => p.ownership_count > 1);
+            }
+            
+            // Sort
+            const sortBy = document.getElementById('sort-by').value;
+            if (sortBy === 'ownership') {
+                filtered.sort((a, b) => b.ownership_count - a.ownership_count || b.stats.total_value - a.stats.total_value);
+            } else if (sortBy === 'value') {
+                filtered.sort((a, b) => b.stats.total_value - a.stats.total_value);
+            } else if (sortBy === 'name') {
+                filtered.sort((a, b) => a.player_name.localeCompare(b.player_name));
+            }
+            
+            renderPlayerCards(filtered);
+        }
+    </script>
+</body>
+
+</html>

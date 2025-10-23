@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loading - RimRunner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .spinner {
+            animation: spin 1s linear infinite;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .bounce {
+            animation: bounce 1s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100">
+    <div class="min-h-screen flex items-center justify-center px-4">
+        <div class="max-w-md w-full text-center">
+            <!-- Logo -->
+            <div class="mb-8">
+                <h1 class="text-6xl font-bold text-orange-500 mb-4 bounce">🏀</h1>
+                <h2 class="text-3xl font-bold text-gray-100 mb-2">RimRunner</h2>
+            </div>
+
+            <!-- Spinner -->
+            <div class="flex justify-center mb-6">
+                <div class="spinner w-16 h-16 border-4 border-orange-500 border-t-transparent rounded-full"></div>
+            </div>
+
+            <!-- Loading Messages -->
+            <div class="space-y-3">
+                <p class="text-xl text-gray-300 font-semibold">Loading your leagues...</p>
+                <p class="text-gray-400">This may take a moment</p>
+            </div>
+
+            <!-- Progress Steps -->
+            <div class="mt-8 bg-gray-800 rounded-lg p-6 text-left">
+                <div class="space-y-3 text-sm">
+                    <div class="flex items-center text-green-400">
+                        <span class="mr-2">✓</span>
+                        <span>Authenticated with Yahoo</span>
+                    </div>
+                    <div class="flex items-center text-orange-400">
+                        <div class="spinner w-4 h-4 border-2 border-orange-400 border-t-transparent rounded-full mr-2"></div>
+                        <span>Fetching your leagues</span>
+                    </div>
+                    <div class="flex items-center text-gray-500">
+                        <span class="mr-2">○</span>
+                        <span>Loading projections</span>
+                    </div>
+                    <div class="flex items-center text-gray-500">
+                        <span class="mr-2">○</span>
+                        <span>Calculating analytics</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Auto-redirect -->
+            <script>
+                // Redirect to dashboard after a short delay
+                setTimeout(() => {
+                    window.location.href = '/';
+                }, 2000);
+            </script>
+        </div>
+    </div>
+</body>
+</html>

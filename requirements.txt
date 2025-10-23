@@ -1,0 +1,8 @@
+yahoofantasy
+pandas
+numpy
+xlrd
+openpyxl
+flask
+requests-oauthlib
+python-dotenv
