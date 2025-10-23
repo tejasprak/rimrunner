@@ -15,6 +15,16 @@
                 <p class="text-gray-400">Link your Yahoo account to access your fantasy leagues</p>
             </div>
 
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                    <div class="mb-4 px-6 py-3 rounded-lg {% if category == 'error' %}bg-red-600{% else %}bg-green-600{% endif %}">
+                        {{ message }}
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
             <div class="bg-gray-800 rounded-lg p-6 mb-6">
                 <p class="text-gray-300 mb-4">
                     You're signed in with Google, but we need access to your Yahoo Fantasy leagues.
