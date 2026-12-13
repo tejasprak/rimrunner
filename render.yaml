@@ -5,7 +5,7 @@ services:
     plan: free
     branch: render-demo
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn app:app --preload --workers 1 --threads 4 --timeout 90
+    startCommand: gunicorn app:app --preload --workers 1 --threads 4 --timeout 180
     envVars:
       - key: DEMO_MODE
         value: "1"
@@ -13,3 +13,10 @@ services:
         generateValue: true
       - key: PYTHON_VERSION
         value: 3.11.9
+      # Set these in the dashboard to switch on Yahoo sign-in
+      - key: YAHOO_CLIENT_ID
+        sync: false
+      - key: YAHOO_CLIENT_SECRET
+        sync: false
+      - key: YAHOO_REDIRECT_URI
+        value: https://rimrunner.tejasp.me/callback

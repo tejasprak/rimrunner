@@ -95,6 +95,10 @@ def get_leagues():
 def get_projections():
     """Get projections with caching."""
     global _projections_cache
+    if DEMO_MODE:
+        # Per visitor, so never cached globally
+        from demo import yahoo_frame
+        return yahoo_frame()
     if _projections_cache is None:
         _projections_cache = load_projections()
     return _projections_cache
@@ -368,7 +372,8 @@ def sync_process():
         
         # Get leagues from Yahoo API
         print("🔄 Fetching leagues from Yahoo...")
-        leagues_data = get_yahoo_leagues(persist_key)
+        projections = get_projections()
+        leagues_data = get_yahoo_leagues(persist_key, projections)
         print(f"✅ Got {len(leagues_data)} leagues")
         
         # Delete old leagues for this user
@@ -390,18 +395,17 @@ def sync_process():
             # Get full team z-score analysis
             from yahoo_api import get_team_z_scores
             from yahoo_api_team_analysis import get_my_team_analysis
-            projections = get_projections()
             team_z_scores = []
             my_team_roster = []
             try:
-                team_z_scores = get_team_z_scores(league_data['league_id'], projections)
+                team_z_scores = get_team_z_scores(league_data['league_id'], projections, persist_key=persist_key)
                 print(f"   Got z-scores for {len(team_z_scores)} teams")
             except Exception as e:
                 print(f"   ⚠️ Could not get z-scores: {e}")
             
             # Get full roster with player stats
             try:
-                my_team_data = get_my_team_analysis(league_data['league_id'], projections)
+                my_team_data = get_my_team_analysis(league_data['league_id'], projections, persist_key=persist_key)
                 if 'players' in my_team_data:
                     my_team_roster = my_team_data['players']
                     print(f"   Got roster with {len(my_team_roster)} players")
@@ -441,6 +445,9 @@ def sync_process():
                 matchup=json.dumps(matchup_data),
                 free_agents=json.dumps([])  # Empty for now
             )
+            if DEMO_MODE:
+                from demo import clean_league
+                clean_league(league)
             db.session.add(league)
         
         current_user.last_sync = datetime.utcnow()
@@ -793,8 +800,8 @@ def api_draft_results():
         hidden_leagues = hidden_leagues_param.split(',') if hidden_leagues_param else []
         
         persist_key = get_user_persist_key()
-        leagues = get_yahoo_leagues(persist_key)
         projections = get_projections()
+        leagues = get_yahoo_leagues(persist_key, projections)
         ctx = Context(persist_key=persist_key)
         
         draft_data = []
@@ -891,6 +898,8 @@ def inject_demo():
     return {'demo': DEMO_MODE}
 
 if DEMO_MODE:
+    app.config['YAHOO_READY'] = bool(YAHOO_CLIENT_ID and YAHOO_CLIENT_SECRET)
+    app.config['YAHOO_REDIRECT_URI'] = YAHOO_REDIRECT_URI
     from demo import init_demo
     init_demo(app)
 

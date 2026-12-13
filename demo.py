@@ -15,7 +15,10 @@ import statistics as st
 from datetime import datetime
 from pathlib import Path
 
-from flask import Response, flash, jsonify, redirect, request, session, url_for
+from urllib.parse import urlsplit
+
+import pandas as pd
+from flask import current_app, flash, jsonify, redirect, request, session, url_for
 from flask_login import current_user, login_user
 
 from models import db, User, League
@@ -227,9 +230,73 @@ DRAFTS = draft_leagues()
 DEMO_LEAGUES = build_leagues(build_pool())
 
 
-BLOCKED = {'auth_google', 'auth_google_callback', 'auth_yahoo', 'callback', 'sync_leagues',
-           'sync_process', 'upload_projections', 'settings', 'logout', 'admin_bypass',
-           'api_leagues', 'api_projections'}
+BLOCKED = {'auth_google', 'auth_google_callback', 'upload_projections', 'settings', 'logout',
+           'admin_bypass', 'api_leagues', 'api_projections'}
+# Open to a visitor's own account, never to the shared demo account
+YAHOO_ONLY = {'auth_yahoo', 'callback', 'sync_leagues', 'sync_process'}
+UPLOADS = Path('sessions')
+
+
+def _upload_path(token):
+    return UPLOADS / f'projections-{token}.json'
+
+
+def _visitor_upload():
+    path = _upload_path(session.get('demo_token', ''))
+    return json.loads(path.read_text()) if path.is_file() else {}
+
+
+def yahoo_frame():
+    """The visitor's projections in the column layout the Yahoo analysis expects."""
+    with SAMPLE_CSV.open(encoding='utf-8', newline='') as f:
+        labels = {normalize_name(r['name']): r for r in csv.DictReader(f)}
+    stats = parse_projections(SAMPLE_CSV.read_text(encoding='utf-8'))
+    for extra in (private_projections(), _visitor_upload()):
+        for key, row in extra.items():
+            stats[key] = {**stats.get(key, {}), **row}
+
+    mean = {k: st.mean(p[k] for p in stats.values()) for k in KEYS}
+    sd = {k: st.pstdev(p[k] for p in stats.values()) or 1 for k in KEYS}
+    short = dict(zip(KEYS, ['p/g', 'r/g', 'a/g', 's/g', 'b/g', '3/g', 'fg%', 'ft%', 'to/g']))
+    rows = []
+    for key, p in stats.items():
+        label = labels.get(key, {})
+        games = p.get('games', 70)
+        row = {'Name': label.get('name', key), 'Team': label.get('team', ''),
+               'Pos': label.get('pos', ''), 'g': games, 'm/g': p.get('mpg', 0)}
+        for cat, k in zip(CATS, KEYS):
+            row[short[k]] = p[k]
+            row[cat + '_z'] = (p[k] - mean[k]) / sd[k] * (-1 if cat == 'TO' else 1)
+            if not cat.endswith('%'):
+                row[cat] = p[k] * games
+        # Attempts only weight team percentages; estimated from scoring
+        row['FGA'] = p['pts'] * 0.78 * games
+        row['FTA'] = p['pts'] * 0.24 * games
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def clean_league(league):
+    """Team and league names are typed by strangers and end up in innerHTML."""
+    table = str.maketrans({'<': '‹', '>': '›', '"': '”', '`': '’'})
+
+    def clean(value):
+        if isinstance(value, str):
+            return value.translate(table)
+        if isinstance(value, list):
+            return [clean(v) for v in value]
+        if isinstance(value, dict):
+            return {k: clean(v) for k, v in value.items()}
+        return value
+
+    for field in ('league_name', 'my_team_name', 'my_team_record'):
+        setattr(league, field, clean(getattr(league, field)))
+    for field in ('standings', 'team_projections', 'roster', 'transactions', 'matchup'):
+        setattr(league, field, json.dumps(clean(json.loads(getattr(league, field)))))
+
+
+def yahoo_ready():
+    return bool(current_app.config.get('YAHOO_READY'))
 
 
 def _save_leagues(user, leagues):
@@ -266,12 +333,35 @@ def _demo_user(google_id):
     return user
 
 
+def _forget(user, token):
+    """Remove a visitor's leagues, Yahoo tokens and uploaded numbers."""
+    _upload_path(token).unlink(missing_ok=True)
+    db.session.delete(user)
+
+
 def _prune_visitors():
     old = (User.query.filter(User.google_id.like('visitor-%'))
            .order_by(User.last_login.desc()).offset(MAX_VISITORS).all())
     for user in old:
-        db.session.delete(user)
+        _forget(user, user.google_id.removeprefix('visitor-'))
     db.session.commit()
+
+
+def _visitor():
+    """The account private to this browser, created with the sample leagues."""
+    # A random token, not the row id, ties a browser to its data
+    session.setdefault('demo_token', secrets.token_hex(16))
+    google_id = 'visitor-' + session['demo_token']
+    is_new = not User.query.filter_by(google_id=google_id).first()
+    user = _demo_user(google_id)
+    user.last_login = datetime.utcnow()
+    if is_new:
+        user.yahoo_connected, user.last_sync = True, None
+        _save_leagues(user, DEMO_LEAGUES)
+    db.session.commit()
+    login_user(user)
+    _prune_visitors()
+    return user
 
 
 def _upload():
@@ -282,36 +372,48 @@ def _upload():
         players = parse_projections(upload.read().decode('utf-8-sig'))
         rostered = {normalize_name(p['player_name']) for picks, _ in DRAFTS.values() for p in picks}
         matched = len(rostered & players.keys())
-        if matched < MIN_MATCHED:
+        live = bool(current_user.yahoo_access_token)
+        if not live and matched < MIN_MATCHED:
             raise ValueError(f'Only {matched} rostered players matched by name. '
-                             'Start from the sample CSV to see the expected format.')
-        leagues = build_leagues(build_pool(players))
+                             'Check that the name column holds full player names.')
     except UnicodeDecodeError:
         flash('That file is not a UTF-8 CSV.', 'error')
     except (ValueError, csv.Error) as e:
         flash(str(e), 'error')
     else:
-        # A random token, not the row id, ties a browser to its numbers
-        session.setdefault('demo_token', secrets.token_hex(16))
-        user = _demo_user('visitor-' + session['demo_token'])
-        user.last_login = datetime.utcnow()
-        _save_leagues(user, leagues)
-        _prune_visitors()
-        login_user(user)
+        user = _visitor()
+        UPLOADS.mkdir(exist_ok=True)
+        _upload_path(session['demo_token']).write_text(json.dumps(players))
+        if live:
+            return redirect(url_for('sync_leagues'))
+        _save_leagues(user, build_leagues(build_pool(players)))
         flash(f'Recalculated with your numbers: {matched} of {len(rostered)} rostered players matched. '
-              'Anyone unmatched keeps the sample values.', 'success')
+              'Anyone unmatched keeps the default values.', 'success')
     return redirect(url_for('index'))
+
+
+def _connect():
+    if not yahoo_ready():
+        flash('Yahoo sign-in is not switched on for this site yet.', 'error')
+        return redirect(url_for('index'))
+    # The sign-in cookie has to live on the host Yahoo sends people back to
+    home = urlsplit(current_app.config['YAHOO_REDIRECT_URI'])
+    if home.netloc and home.netloc != request.host:
+        return redirect(f'{home.scheme}://{home.netloc}/')
+    _visitor()
+    return redirect(url_for('auth_yahoo'))
 
 
 def _reset():
-    session.pop('demo_token', None)
+    token = session.pop('demo_token', None)
+    user = User.query.filter_by(google_id=f'visitor-{token}').first()
     login_user(User.query.filter_by(google_id='demo').one())
+    if user:
+        _forget(user, token)
+        db.session.commit()
+    for path in UPLOADS.glob(f"{session.pop('session_id', '-none-')}*"):
+        path.unlink(missing_ok=True)
     return redirect(url_for('index'))
-
-
-def _sample_csv():
-    return Response(SAMPLE_CSV.read_text(encoding='utf-8'), mimetype='text/csv',
-                    headers={'Content-Disposition': 'attachment; filename=rimrunner-sample.csv'})
 
 
 def _draft_results():
@@ -340,7 +442,8 @@ def init_demo(app):
 
     app.add_url_rule('/demo/upload', 'demo_upload', _upload, methods=['POST'])
     app.add_url_rule('/demo/reset', 'demo_reset', _reset, methods=['POST'])
-    app.add_url_rule('/demo/sample.csv', 'demo_sample', _sample_csv)
+    app.add_url_rule('/demo/connect', 'demo_connect', _connect, methods=['POST'])
+    app.config.update(SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=bool(os.getenv('RENDER')))
 
     @app.before_request
     def demo_guard():
@@ -351,5 +454,9 @@ def init_demo(app):
         allowed = {'demo', 'visitor-' + session.get('demo_token', '')}
         if not current_user.is_authenticated or current_user.google_id not in allowed:
             login_user(User.query.filter_by(google_id='demo').one())
+        if request.endpoint in YAHOO_ONLY and (current_user.google_id == 'demo' or not yahoo_ready()):
+            return redirect(url_for('index'))
 
-    app.view_functions['api_draft_results'] = _draft_results
+    yahoo_drafts = app.view_functions['api_draft_results']
+    app.view_functions['api_draft_results'] = (
+        lambda: yahoo_drafts() if current_user.yahoo_access_token else _draft_results())

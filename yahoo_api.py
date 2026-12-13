@@ -247,7 +247,6 @@ def get_current_matchup(league_id, projections_df, persist_key=''):
                 
                 print(f"   Got live stats: {len(my_live_stats)} categories")
             
-            current_week = current_week_num
             opponent_team_name = opponent_team.name
             
         except Exception as e:
@@ -573,11 +572,11 @@ def get_my_team_analysis(league_id, projections_df):
         'players': players
     }
 
-def get_team_z_scores(league_id, projections_df):
+def get_team_z_scores(league_id, projections_df, persist_key=''):
     """Calculate z-score analysis for all teams in the league."""
     from analytics import calculate_team_totals, simulate_matchup
     
-    ctx = Context()
+    ctx = Context(persist_key=persist_key)
     league = League(ctx, league_id)
     
     team_analysis = []

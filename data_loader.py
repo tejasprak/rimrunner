@@ -5,6 +5,7 @@ import pandas as pd
 from yahoofantasy import Context, League
 from player_matching import normalize_name
 import os
+from datetime import date
 
 # Projections file - Excel (.xls, .xlsx)
 # Default: projections.xls
@@ -32,8 +33,9 @@ def get_all_user_leagues(persist_key=''):
     all_leagues = []
     
     try:
-        # Get leagues for 2025 season
-        leagues = ctx.get_leagues('nba', 2025)
+        # Yahoo names a season by the year it starts (2026-27 is 2026)
+        today = date.today()
+        leagues = ctx.get_leagues('nba', today.year if today.month >= 9 else today.year - 1)
         for league in leagues:
             all_leagues.append((league.id, league.name))
     except Exception as e:
@@ -91,7 +93,7 @@ def load_projections():
     
     return df
 
-def get_yahoo_leagues(persist_key=''):
+def get_yahoo_leagues(persist_key='', projections_df=None):
     """Get all Yahoo leagues for 2025 with user's team name, record, and projections."""
     from yahoo_api import get_team_z_scores
     
@@ -101,8 +103,8 @@ def get_yahoo_leagues(persist_key=''):
     # Team names to exclude (leagues where you have these team names)
     # No hardcoded exclusions - let frontend handle filtering via settings
     
-    # Load projections once
-    projections_df = load_projections()
+    if projections_df is None:
+        projections_df = load_projections()
     
     for league_id, league_name in all_leagues:
         try:
@@ -196,7 +198,7 @@ def get_yahoo_leagues(persist_key=''):
                         my_team['top_players'] = player_values[:3]
                     
                     # Get team rankings and merge with teams data
-                    team_z_scores = get_team_z_scores(league_id, projections_df)
+                    team_z_scores = get_team_z_scores(league_id, projections_df, persist_key=persist_key)
                     
                     # Add projected win % to each team
                     for team in teams:

@@ -6,7 +6,7 @@ from player_matching import normalize_name, match_player
 import pandas as pd
 
 
-def get_my_team_analysis(league_id, projections_df):
+def get_my_team_analysis(league_id, projections_df, persist_key=''):
     """Get detailed player-by-player analysis for user's team with league-relative z-scores."""
     import time
     print(f"\n{'='*60}")
@@ -14,7 +14,7 @@ def get_my_team_analysis(league_id, projections_df):
     print(f"🏀 CODE VERSION: {time.time()}")
     print(f"{'='*60}")
     try:
-        ctx = Context()
+        ctx = Context(persist_key=persist_key)
         league = League(ctx, league_id)
         
         # Find user's team
