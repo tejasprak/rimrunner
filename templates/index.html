@@ -33,13 +33,13 @@
                 <button onclick="openSettings()" class="underline py-2">Choose visible leagues</button>
             </div>
         </div>
-        {% if demo %}
-        <details class="plate mb-4">
-            <summary class="cursor-pointer px-4 py-3 font-bold text-sm">Advanced: replace the projections with a CSV</summary>
-            <div class="px-4 pb-4">{% include '_upload.html' %}</div>
-        </details>
+        {% if not leagues %}
+        <div class="plate p-6 mb-6">
+            <p class="font-bold">No leagues here yet.</p>
+            <p class="text-gray-300 mt-1">RimRunner shows this season's Yahoo NBA leagues once you have a drafted team.</p>
+            <a href="{{ url_for('sync_leagues') }}" class="btn btn-you mt-4">Sync from Yahoo</a>
+        </div>
         {% endif %}
-
         <h2 class="sr-only">Leagues</h2>
         <div id="league-list" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mb-6">
             {% for league in leagues %}
@@ -100,6 +100,12 @@
             <div class="plate p-4 sm:p-6 mb-4">
                 <h2 class="text-3xl mb-4">Matchup</h2>
                 <div id="matchup-content"></div>
+            </div>
+
+            <div class="plate p-4 sm:p-6 mb-4">
+                <h2 class="text-3xl mb-1">Suggested moves</h2>
+                <p class="text-sm text-gray-400 mb-3">Make them in Yahoo: RimRunner can read your league but cannot change it.</p>
+                <div id="moves-content"></div>
             </div>
 
             <!-- Current Team Projections (Full Width) -->
@@ -332,6 +338,24 @@
         let teamSortColumn = 'win_pct';
         let teamSortDirection = 'desc';
 
+        function renderMoves(extras) {
+            const player = (p, sign, colour) => `<div><span class="${colour} font-bold">${sign}</span> <b>${p.name}</b> <span class="text-sm text-gray-400">${p.team} · value ${p.value.toFixed(1)}</span>${p.status ? ` <span class="tag">${p.status}</span>` : ''}</div>`;
+            const signed = c => `${c.delta > 0 ? '+' : ''}${c.cat.endsWith('%') ? c.delta.toFixed(3) : c.delta}`;
+            const rows = (extras.suggestions || []).map(m => `
+                <div class="grid md:grid-cols-[1fr_1.2fr] gap-2 py-3 border-t border-gray-700">
+                    <div>${player(m.add, '+', 'text-green-400')}${player(m.drop, '−', 'text-red-400')}</div>
+                    <div class="text-sm">
+                        <p class="flex flex-wrap gap-x-3">${m.changes.map(c => `<span class="${c.good ? 'text-green-400' : 'text-red-300'}">${signed(c)} ${c.cat}</span>`).join('') || 'No real change this week'}</p>
+                        <p class="text-gray-300 mt-1">${m.wins.length ? `Puts you ahead in <b>${m.wins.join(', ')}</b>. ` : ''}${m.losses.length ? `Costs you the lead in <b>${m.losses.join(', ')}</b>.` : ''}</p>
+                    </div>
+                </div>`).join('');
+            const missing = (extras.unmatched || []).length
+                ? `<p class="text-sm text-gray-400 mt-3">No projection for: ${extras.unmatched.join(', ')}.</p>` : '';
+            document.getElementById('moves-content').innerHTML = (rows
+                ? rows + '<p class="text-xs text-gray-400 mt-2">Weekly changes assume 3.4 games per healthy player.</p>'
+                : '<p class="text-gray-400">No move clearly improves your roster right now.</p>') + missing;
+        }
+
         function selectLeague(leagueId) {
             window.currentLeagueId = leagueId;
             document.querySelectorAll('.league-card').forEach(c => c.classList.toggle('is-open', c.dataset.leagueId === leagueId));
@@ -393,6 +417,8 @@
                             <p class="text-center text-sm text-gray-400 py-2">Week ${m.week}. Bars and score use ${m.scored_on === 'projected' || !m.has_live_stats ? 'projected totals' : 'stats so far'}.</p>
                             ${rows}`;
                     }
+
+                    renderMoves(data.free_agents || {});
 
                     // Store transactions globally for filtering
                     window.allTransactions = data.transactions;
@@ -657,6 +683,7 @@
             }
         }
     </script>
+{% if demo %}{% include '_footer.html' %}{% endif %}
 </body>
 
 </html>

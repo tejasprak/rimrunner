@@ -16,9 +16,9 @@
                     <p class="mt-6 text-xl text-gray-200 max-w-[52ch]">RimRunner projects the rest of the NBA season and scores your Yahoo leagues with it: nine categories, every team, every player you own.</p>
                     <div class="mt-8 flex flex-wrap gap-3">
                         <a href="{{ url_for('projections') }}" class="btn btn-you text-lg">See the projections</a>
-                        <a href="{{ url_for('index') }}" class="btn btn-line text-lg">Open the demo</a>
+                        <a href="{{ url_for('index') }}" class="btn btn-line text-lg">Try the sample leagues</a>
                     </div>
-                    <p class="mt-4 text-sm text-gray-300">No sign-up. The leagues and teams in the demo are made up.</p>
+                    <p class="mt-4 text-sm text-gray-300">The projections and sample leagues need no sign-in.</p>
                 </div>
 
                 <figure class="plate overflow-hidden" aria-label="Sample head-to-head matchup">
@@ -85,21 +85,19 @@
 
             <section class="pb-16 lg:pb-24 border-t-2 border-white/20 pt-14">
                 <h2 class="text-4xl sm:text-5xl">Run it on your league</h2>
-                <p class="mt-4 text-lg text-gray-200 max-w-[62ch]">Connect Yahoo and RimRunner reads your leagues, rosters and this week's matchup. Access is read only: it cannot make moves or trades. Disconnect to delete what it stored.</p>
+                <p class="mt-4 text-lg text-gray-200 max-w-[62ch]">Sign in with Yahoo to see your matchup, your league and the adds and drops worth making. No new password. RimRunner can only read: it cannot move players or trade. Delete your account whenever you like.</p>
                 <div class="mt-6 flex flex-wrap gap-3 items-center">
-                    <form action="/demo/connect" method="post"><button class="btn btn-you text-lg" {% if not yahoo_ready %}disabled{% endif %}>Connect Yahoo</button></form>
-                    <a href="{{ url_for('index') }}" class="btn btn-line text-lg">Open the demo</a>
+                    {% if signed_in %}
+                    <a href="{{ url_for('index') }}" class="btn btn-you text-lg">Your leagues</a>
+                    {% else %}
+                    <form action="{{ url_for('signin') }}" method="post"><button class="btn btn-you text-lg" {% if not yahoo_ready %}disabled{% endif %}>Sign in with Yahoo</button></form>
+                    <a href="{{ url_for('index') }}" class="btn btn-line text-lg">Try the sample leagues</a>
+                    {% endif %}
                 </div>
                 {% if not yahoo_ready %}<p class="mt-3 text-sm text-gray-300">Yahoo sign-in is not switched on for this site yet.</p>{% endif %}
             </section>
         </div>
     </main>
-    <footer class="channel py-6 text-sm text-gray-400">
-        <div class="container mx-auto px-4 flex flex-wrap justify-between gap-3">
-            <span>RimRunner is not affiliated with Yahoo or the NBA.</span>
-            <span>Default projections calculated by RimRunner from <a href="https://github.com/sportsdataverse" class="underline">SportsDataverse</a> box scores (<a href="https://creativecommons.org/licenses/by/4.0/" class="underline">CC BY 4.0</a>).</span>
-            <a href="https://github.com/tejasprak/rimrunner" class="underline">Source on GitHub</a>
-        </div>
-    </footer>
+    {% include '_footer.html' %}
 </body>
 </html>

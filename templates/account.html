@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Account · RimRunner</title>
+    {% include '_head.html' %}
+</head>
+<body>
+    {% include '_nav.html' %}
+    <main class="container mx-auto px-4 py-8 max-w-2xl">
+        {% include '_flash.html' %}
+        <h1 class="text-4xl sm:text-5xl mb-4">Your account</h1>
+        <div class="plate p-6">
+            <p>Signed in with Yahoo. {{ league_count }} league{{ 's' if league_count != 1 }} saved{% if current_user.last_sync %}, last synced {{ current_user.last_sync.strftime('%b %d, %I:%M %p') }} UTC{% endif %}.</p>
+            <div class="mt-5 flex flex-wrap gap-3">
+                <a href="{{ url_for('sync_leagues') }}" class="btn btn-you">Sync from Yahoo</a>
+                <form action="{{ url_for('signout') }}" method="post"><button class="btn btn-line">Sign out</button></form>
+            </div>
+        </div>
+        <div class="plate p-6 mt-4">
+            <h2 class="text-2xl">Delete account</h2>
+            <p class="mt-2 text-gray-300">Removes your Yahoo sign-in tokens and every league saved here. You can also remove RimRunner's access from your Yahoo account settings.</p>
+            <form action="{{ url_for('delete_account') }}" method="post" class="mt-4" onsubmit="return confirm('Delete your RimRunner account and saved leagues?')">
+                <button class="btn btn-line">Delete my account</button>
+            </form>
+        </div>
+    </main>
+    {% include '_footer.html' %}
+</body>
+</html>

@@ -8,13 +8,13 @@
         </nav>
         <div class="ml-auto flex flex-wrap items-center gap-3">
             {% if demo %}
-                {% if current_user.is_authenticated and current_user.yahoo_access_token %}
-                <a href="{{ url_for('sync_leagues') }}" class="font-bold hover:underline">Sync Yahoo</a>
-                <form action="/demo/reset" method="post"><button class="btn btn-line">Disconnect</button></form>
+                {% if signed_in %}
+                <a href="{{ url_for('sync_leagues') }}" class="font-bold hover:underline">Sync</a>
+                <a href="{{ url_for('account') }}" class="btn btn-line">Account</a>
                 {% else %}
                 <span class="tag">Sample data</span>
-                <form action="/demo/connect" method="post">
-                    <button class="btn btn-you" {% if not yahoo_ready %}disabled title="Yahoo sign-in is not switched on for this site yet"{% endif %}>Connect Yahoo</button>
+                <form action="{{ url_for('signin') }}" method="post">
+                    <button class="btn btn-you" {% if not yahoo_ready %}disabled title="Yahoo sign-in is not switched on for this site yet"{% endif %}>Sign in with Yahoo</button>
                 </form>
                 {% endif %}
             {% elif current_user.is_authenticated %}

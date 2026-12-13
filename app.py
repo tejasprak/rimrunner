@@ -95,10 +95,6 @@ def get_leagues():
 def get_projections():
     """Get projections with caching."""
     global _projections_cache
-    if DEMO_MODE:
-        # Per visitor, so never cached globally
-        from demo import yahoo_frame
-        return yahoo_frame()
     if _projections_cache is None:
         _projections_cache = load_projections()
     return _projections_cache
@@ -450,9 +446,6 @@ def sync_process():
                 matchup=json.dumps(matchup_data),
                 free_agents=json.dumps([])  # Empty for now
             )
-            if DEMO_MODE:
-                from demo import clean_league
-                clean_league(league)
             db.session.add(league)
         
         current_user.last_sync = datetime.utcnow()
@@ -904,6 +897,7 @@ def inject_demo():
 
 if DEMO_MODE:
     app.config['YAHOO_READY'] = bool(YAHOO_CLIENT_ID and YAHOO_CLIENT_SECRET)
+    app.config['YAHOO_CLIENT_ID'], app.config['YAHOO_CLIENT_SECRET'] = YAHOO_CLIENT_ID, YAHOO_CLIENT_SECRET
     app.config['YAHOO_REDIRECT_URI'] = YAHOO_REDIRECT_URI
     from demo import init_demo
     init_demo(app)

@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Flask with Jinja templates, client-side rendering over JSON, Tailwind from CDN. Deployed on Render.
+Flask with Jinja templates, client-side rendering over JSON, Tailwind from CDN. Deployed on a DigitalOcean droplet at rimrunner.app.
 
 ## Users
 
@@ -27,10 +27,10 @@ Supporting points: a portfolio view of who you own across all leagues, and categ
 ## Capabilities and Constraints
 
 - Nine categories: PTS, REB, AST, STL, BLK, 3PM, FG%, FT%, TO.
-- Views: league dashboard (projections, standings, matchup, transactions, roster), portfolio, draft.
-- The real app signs in with Google and syncs from Yahoo (read only).
-- The public demo (`DEMO_MODE=1`) uses sample leagues. A visitor's uploaded CSV is visible only to them.
-- In the real app, the uploaded projections file is currently shared by all users.
+- Views: rankings, league dashboard (matchup, suggested adds and drops, projections, standings, transactions, roster), portfolio, draft, account, privacy.
+- Suggestions only: Yahoo gives read access, so moves are made in Yahoo.
+- With `DEMO_MODE=1` (the public site) anyone can see sample leagues; signing in with Yahoo is the account. No passwords.
+- Without it, the old single-owner app (Google sign-in) still runs and is not maintained.
 
 ## Brand Commitments
 
@@ -38,7 +38,7 @@ Name: RimRunner.
 
 ## Evidence on Hand
 
-A live demo at https://rimrunner.tejasp.me. No users, testimonials or performance figures: do not invent any.
+A live demo at https://rimrunner.app. No users, testimonials or performance figures: do not invent any.
 
 ## Product Principles
 
