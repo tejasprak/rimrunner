@@ -228,6 +228,8 @@ def init_accounts(app, projection_pool):
     def guard():
         if request.endpoint in BLOCKED:
             return home()
+        if request.endpoint in ('auth_yahoo', 'callback') and not yahoo_ready():
+            return home()
         if request.endpoint == 'static':
             return
         # a session may only be the shared sample account or the Yahoo account it signed in as;

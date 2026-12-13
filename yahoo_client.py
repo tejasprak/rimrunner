@@ -26,6 +26,9 @@ def fetch(path, token):
         response = requests.get(API + path, headers={'Authorization': f'Bearer {token}'}, timeout=30)
     except requests.RequestException:
         raise YahooError('Could not reach Yahoo. Try again in a minute.')
+    if not response.ok:
+        # Yahoo's own words, for the server log; the response holds no tokens
+        print(f'Yahoo {response.status_code} for {path}: {" ".join(response.text.split())[:400]}', flush=True)
     if response.status_code in (401, 403):
         raise YahooError('Yahoo refused access to your fantasy data. '
                          'This app may still be waiting for Yahoo to approve it.')

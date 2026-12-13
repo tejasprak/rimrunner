@@ -896,7 +896,8 @@ def inject_demo():
     return {'demo': DEMO_MODE}
 
 if DEMO_MODE:
-    app.config['YAHOO_READY'] = bool(YAHOO_CLIENT_ID and YAHOO_CLIENT_SECRET)
+    # Yahoo sign-in is off for now; set YAHOO_SIGNIN=1 to switch it back on
+    app.config['YAHOO_READY'] = os.getenv('YAHOO_SIGNIN') == '1' and bool(YAHOO_CLIENT_ID and YAHOO_CLIENT_SECRET)
     app.config['YAHOO_CLIENT_ID'], app.config['YAHOO_CLIENT_SECRET'] = YAHOO_CLIENT_ID, YAHOO_CLIENT_SECRET
     app.config['YAHOO_REDIRECT_URI'] = YAHOO_REDIRECT_URI
     from demo import init_demo
