@@ -1,12 +1,14 @@
 """Demo mode (DEMO_MODE=1): sample leagues, auto-login, no Yahoo or Google needed.
 
 Leagues, teams and matchups are made up. Player values come from
-data/demo_projections.csv, or from the CSV a visitor uploads.
+data/demo_projections.csv, optionally overlaid with a private file that is kept
+out of git (DEMO_PROJECTIONS_FILE), then with the CSV a visitor uploads.
 """
 import csv
 import io
 import json
 import math
+import os
 import random
 import secrets
 import statistics as st
@@ -36,6 +38,8 @@ ALIASES = {
     'games': ('gp', 'g', 'games'),
     'mpg': ('mpg', 'm/g', 'min'),
 }
+# Render mounts secret files here. Never served to visitors.
+PRIVATE_CSV = Path(os.getenv('DEMO_PROJECTIONS_FILE', '/etc/secrets/demo_projections.csv'))
 MAX_UPLOAD_BYTES = 1024 * 1024
 MAX_VISITORS = 100
 MIN_MATCHED = 20
@@ -73,8 +77,19 @@ def parse_projections(text):
     return players
 
 
+def private_projections():
+    if not PRIVATE_CSV.is_file():
+        return {}
+    try:
+        return parse_projections(PRIVATE_CSV.read_text(encoding='utf-8-sig'))
+    except (ValueError, csv.Error) as e:
+        print(f'Ignoring {PRIVATE_CSV}: {e}')
+        return {}
+
+
 def build_pool(overrides=None):
-    """Sample players, with a visitor's numbers laid over them, plus z-scores."""
+    """Sample players, with private then visitor numbers laid over them, plus z-scores."""
+    private = private_projections()
     base = parse_projections(SAMPLE_CSV.read_text(encoding='utf-8'))
     with SAMPLE_CSV.open(encoding='utf-8', newline='') as f:
         labels = {normalize_name(r['name']): r for r in csv.DictReader(f)}
@@ -82,7 +97,7 @@ def build_pool(overrides=None):
     for key, stats in base.items():
         row = labels[key]
         player = dict(name=row['name'], team=row['team'], position=row['pos'],
-                      **{**stats, **(overrides or {}).get(key, {})})
+                      **{**stats, **private.get(key, {}), **(overrides or {}).get(key, {})})
         player['games'] = int(player['games'])
         pool.append(player)
 
