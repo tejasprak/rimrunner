@@ -40,15 +40,18 @@
 
 <body class="bg-gray-900 text-gray-100 transition-colors duration-200" id="app-body">
     <div class="container mx-auto px-4 py-8">
-        <header class="mb-8 flex justify-between items-center">
+        <header class="mb-8 flex flex-wrap gap-4 justify-between items-center">
             <div>
                 <h1 class="text-4xl font-bold text-orange-500 mb-2">🏀 RimRunner</h1>
                 <p class="text-sm text-gray-400">Fantasy Basketball Analytics</p>
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <button onclick="openSettings()" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg transition">
                     👁️ Show/Hide Leagues
                 </button>
+                {% if demo %}
+                <span class="self-center px-3 py-1 text-sm rounded-full border border-orange-500 text-orange-400">Demo · sample data</span>
+                {% else %}
                 <div class="flex items-center gap-3">
                     <button onclick="syncFromYahoo()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg transition">
                         🔄 Sync from Yahoo
@@ -62,12 +65,17 @@
                 <a href="/settings" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
                     ⚙️ Upload Projections
                 </a>
+                {% endif %}
                 <button onclick="toggleTheme()" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
                     <span id="theme-icon">🌙</span> <span id="theme-text">Dark</span>
                 </button>
+                {% if demo %}
+                <a href="https://github.com/tejasprak/rimrunner" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">GitHub</a>
+                {% else %}
                 <a href="/logout" class="px-4 py-2 bg-red-600 hover:bg-red-500 rounded-lg transition inline-block">
                     🚪 Logout
                 </a>
+                {% endif %}
             </div>
         </header>
 
@@ -289,6 +297,10 @@
         // Apply league visibility on page load
         document.addEventListener('DOMContentLoaded', function() {
             applyLeagueVisibility();
+            {% if demo %}
+            const first = [...document.querySelectorAll('.league-card')].find(c => c.style.display !== 'none');
+            if (first) selectLeague(first.dataset.leagueId);
+            {% endif %}
         });
 
 
@@ -852,59 +864,6 @@
                 document.getElementById('my-team-content').innerHTML =
                     `<p class="text-gray-400">Error loading team roster: ${data?.error || 'No data'}</p>`;
             }
-        }
-
-        // Render z-score analysis table
-        if (data.team_z_scores && data.team_z_scores.length > 0) {
-            const zScoreHtml = `
-                            <table class="w-full text-sm">
-                                <thead>
-                                    <tr class="border-b ${isDark ? 'border-gray-700' : 'border-gray-300'}">
-                                        <th class="text-left p-2">Rank</th>
-                                        <th class="text-left p-2">Team</th>
-                                        <th class="text-center p-2">W-L-T</th>
-                                        <th class="text-center p-2">Win%</th>
-                                        <th class="text-center p-2">PTS</th>
-                                        <th class="text-center p-2">REB</th>
-                                        <th class="text-center p-2">AST</th>
-                                        <th class="text-center p-2">STL</th>
-                                        <th class="text-center p-2">BLK</th>
-                                        <th class="text-center p-2">3PM</th>
-                                        <th class="text-center p-2">FG%</th>
-                                        <th class="text-center p-2">FT%</th>
-                                        <th class="text-center p-2">TO</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${data.team_z_scores.map((team, idx) => `
-                                        <tr class="${team.manager.toLowerCase().includes('tejas') ? (isDark ? 'bg-orange-900/30' : 'bg-orange-100') : ''} ${isDark ? 'border-b border-gray-700/50' : 'border-b border-gray-200'}">
-                                            <td class="p-2 font-bold">${idx + 1}</td>
-                                            <td class="p-2">
-                                                <div class="font-bold">${team.team_name}</div>
-                                                <div class="text-xs ${isDark ? 'text-gray-400' : 'text-gray-600'}">${team.manager}</div>
-                                            </td>
-                                            <td class="text-center p-2 text-xs">${team.wins}-${team.losses}-${team.ties}</td>
-                                            <td class="text-center p-2 font-bold">${team.win_pct.toFixed(3)}</td>
-                                            ${['PTS', 'REB', 'AST', 'STL', 'BLK', '3PM', 'FG%', 'FT%', 'TO'].map(cat => {
-                const z = team.z_scores[cat] || 0;
-                const bgColor = getZScoreColor(z, isDark);
-                const textColor = isDark ? 'text-white' : 'text-gray-900';
-                return `
-                                                    <td class="text-center p-2 z-score-cell">
-                                                        <div class="z-score-gradient" style="background-color: ${bgColor};"></div>
-                                                        <div class="z-score-text ${textColor} font-semibold">${z.toFixed(2)}</div>
-                                                    </td>
-                                                `;
-            }).join('')}
-                                        </tr>
-                                    `).join('')}
-                                </tbody>
-                            </table>
-                        `;
-            document.getElementById('z-score-content').innerHTML = zScoreHtml;
-        } else {
-            document.getElementById('z-score-content').innerHTML =
-                '<p class="text-gray-400">Error loading team rankings</p>';
         }
     </script>
 </body>

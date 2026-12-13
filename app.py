@@ -17,7 +17,11 @@ app = Flask(__name__)
 app.secret_key = os.getenv('SECRET_KEY', os.urandom(24))
 
 # Database configuration
+DEMO_MODE = os.getenv('DEMO_MODE') == '1'
 app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'sqlite:///rimrunner.db')
+if DEMO_MODE:
+    # Always a throwaway database, so sample data never lands in a real one
+    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:////tmp/rimrunner-demo.db'
 if app.config['SQLALCHEMY_DATABASE_URI'].startswith('postgres://'):
     app.config['SQLALCHEMY_DATABASE_URI'] = app.config['SQLALCHEMY_DATABASE_URI'].replace('postgres://', 'postgresql://', 1)
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
@@ -106,7 +110,7 @@ def index():
             projections_exists = True
             break
     
-    if not projections_exists:
+    if not projections_exists and not DEMO_MODE:
         flash('Please upload a projections file to get started', 'error')
         return redirect(url_for('settings'))
     
@@ -613,7 +617,7 @@ def api_league_detail(league_id):
         standings = []
         for idx, team in enumerate(sorted(teams, key=lambda x: x.get('projected_win_pct', 0), reverse=True)):
             # Parse record if available
-            wins, losses, ties = 0, 0, 0
+            wins, losses, ties = team.get('wins', 0), team.get('losses', 0), team.get('ties', 0)
             if team['team_name'] == league.my_team_name and league.my_team_record:
                 try:
                     record_parts = league.my_team_record.split('-')
@@ -680,7 +684,6 @@ def api_portfolio():
         
         # Load leagues from database
         leagues = League.query.filter_by(user_id=current_user.id).all()
-        projections = get_projections()
         
         # Track player ownership across leagues
         player_ownership = defaultdict(lambda: {
@@ -882,6 +885,14 @@ def api_draft_results():
         import traceback
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
+
+@app.context_processor
+def inject_demo():
+    return {'demo': DEMO_MODE}
+
+if DEMO_MODE:
+    from demo import init_demo
+    init_demo(app)
 
 if __name__ == '__main__':
     import ssl

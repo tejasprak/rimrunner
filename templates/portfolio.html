@@ -149,15 +149,15 @@
             fetch(portfolioUrl).then(res => res.json()),
             fetch(draftUrl).then(res => res.json())
         ])
-            .then(([portfolioData, draftData]) => {
-                if (portfolioData.error) {
-                    alert('Error: ' + portfolioData.error);
+            .then(([data, draftData]) => {
+                if (data.error) {
+                    alert('Error: ' + data.error);
                     return;
                 }
                 
                 // Merge draft info into portfolio
                 if (draftData.player_draft_info) {
-                    portfolioData.portfolio.forEach(player => {
+                    data.portfolio.forEach(player => {
                         const draftInfo = draftData.player_draft_info[player.player_name.toLowerCase()];
                         if (draftInfo) {
                             player.draft_info = draftInfo;
