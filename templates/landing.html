@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>RimRunner: fantasy basketball scored from your projections</title>
-    <meta name="description" content="Bring your own projections to your Yahoo fantasy basketball leagues: matchups, team rankings and a portfolio of who you own.">
+    <title>RimRunner: fantasy basketball projections for your Yahoo league</title>
+    <meta name="description" content="Free rest-of-season fantasy basketball projections, applied to your Yahoo leagues: matchups, team rankings and who you own.">
     {% include '_head.html' %}
 </head>
 <body>
@@ -12,11 +12,11 @@
             <div class="pt-4">{% include '_flash.html' %}</div>
             <section class="grid lg:grid-cols-2 gap-10 lg:gap-14 items-center py-8 lg:py-14">
                 <div>
-                    <h1 class="text-6xl sm:text-7xl xl:text-8xl leading-[0.92]">Your numbers.<br><span class="text-orange-400">Your matchup.</span></h1>
-                    <p class="mt-6 text-xl text-gray-200 max-w-[52ch]">RimRunner scores your Yahoo fantasy basketball leagues from the projections you bring: nine categories, every team, every player you own.</p>
+                    <h1 class="text-6xl sm:text-7xl xl:text-8xl leading-[0.92]">Real projections.<br><span class="text-orange-400">Your league.</span></h1>
+                    <p class="mt-6 text-xl text-gray-200 max-w-[52ch]">RimRunner projects the rest of the NBA season and scores your Yahoo leagues with it: nine categories, every team, every player you own.</p>
                     <div class="mt-8 flex flex-wrap gap-3">
-                        <a href="{{ url_for('index') }}" class="btn btn-you text-lg">Open the demo</a>
-                        <a href="#projections" class="btn btn-line text-lg">Upload your projections</a>
+                        <a href="{{ url_for('projections') }}" class="btn btn-you text-lg">See the projections</a>
+                        <a href="{{ url_for('index') }}" class="btn btn-line text-lg">Open the demo</a>
                     </div>
                     <p class="mt-4 text-sm text-gray-300">No sign-up. The leagues and teams in the demo are made up.</p>
                 </div>
@@ -44,13 +44,22 @@
             </section>
         </div>
 
-        <section id="projections" class="bg-gray-800 py-14 lg:py-20">
-            <div class="container mx-auto px-4 grid lg:grid-cols-2 gap-10 lg:gap-14 items-start">
+        <section class="bg-gray-800 py-14 lg:py-20">
+            <div class="container mx-auto px-4 grid lg:grid-cols-[2fr_3fr] gap-10 lg:gap-14 items-start">
                 <div>
-                    <h2 class="text-4xl sm:text-5xl">Bring your own projections</h2>
-                    <p class="mt-4 text-lg text-gray-300 max-w-[58ch]">Trust your own model, or a set you already follow? Upload it as a CSV. Player values, team rankings and every matchup are recalculated from it.</p>
+                    <h2 class="text-4xl sm:text-5xl">The projections are included</h2>
+                    <p class="mt-4 text-lg text-gray-300 max-w-[52ch]">Rest-of-season numbers for every relevant player, built from NBA box scores and adjusted for injuries. No spreadsheet to find, nothing to upload.</p>
+                    <a href="{{ url_for('projections') }}" class="btn btn-you text-lg mt-6">See all projections</a>
                 </div>
-                <div>{% include '_upload.html' %}</div>
+                <div class="plate overflow-hidden">
+                    <div class="plate-head flex justify-between font-bold"><span>Top 10, nine categories</span><span>PTS / REB / AST</span></div>
+                    {% for p in top %}
+                    <div class="flex justify-between gap-3 px-5 py-2 {{ 'border-t border-gray-700' if not loop.first }}">
+                        <span class="min-w-0"><span class="inline-block w-7 text-gray-400">{{ p.rank }}</span><b>{{ p.name }}</b> <span class="text-gray-400 text-sm">{{ p.team }}</span></span>
+                        <span class="whitespace-nowrap">{{ '%.1f' | format(p.pts) }} / {{ '%.1f' | format(p.reb) }} / {{ '%.1f' | format(p.ast) }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
             </div>
         </section>
 

@@ -16,11 +16,11 @@ Presented as a real product for fantasy basketball managers who play in Yahoo le
 
 ## Product Purpose
 
-Value players, teams and matchups in a manager's own Yahoo leagues using projections the manager brings. Success: a visitor understands what it does within moments and can try it on the demo without signing in.
+Value players, teams and matchups in a manager's own Yahoo leagues using RimRunner's own rest-of-season projections. Success: a visitor understands what it does within moments and can try it on the demo without signing in.
 
 ## Positioning
 
-Bring your own projections. Upload a CSV and player values, team rankings and matchups are recalculated from your numbers.
+Projections included. Rest-of-season numbers for the whole league, applied to your own Yahoo leagues with nothing to upload. Replacing them with a CSV is an advanced option, never the pitch.
 
 Supporting points: a portfolio view of who you own across all leagues, and category-by-category matchup edge.
 
@@ -42,6 +42,6 @@ A live demo at https://rimrunner.tejasp.me. No users, testimonials or performanc
 
 ## Product Principles
 
-- The manager's numbers drive everything.
+- The projections are the product; show them up front.
 - Show the product working before explaining it.
 - Say plainly what is sample data.

@@ -55,6 +55,7 @@ output/
 config.py
 config.json
 projections.*
+!templates/projections.html
 BBM*
 
 # Database

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Fantasy basketball projections and 9-cat rankings, 2026-27 | RimRunner</title>
+    <meta name="description" content="Free rest-of-season fantasy basketball projections and nine-category rankings for the 2026-27 NBA season.">
+    <link rel="canonical" href="https://rimrunner.tejasp.me/projections">
+    {% include '_head.html' %}
+</head>
+<body>
+    {% include '_nav.html' %}
+    <main class="container mx-auto px-4 py-6">
+        <h1 class="text-4xl sm:text-5xl">Rest-of-season projections</h1>
+        {% if real %}
+        <p class="mt-2 text-gray-200 max-w-[75ch]">Per-game numbers for {{ players | length }} players, ranked by nine-category value.{% if as_of %} Updated {{ as_of }}.{% endif %}</p>
+        {% else %}
+        <p class="mt-2 text-orange-400 font-bold">Sample numbers only: the published projections are not loaded.</p>
+        {% endif %}
+        <input type="search" id="search" placeholder="Find a player or team" aria-label="Find a player or team" class="mt-4 w-full sm:w-80 rounded-sm bg-gray-800 border border-gray-600 px-3 py-2 text-gray-100">
+        <div class="plate overflow-x-auto mt-4">
+            <table class="w-full text-sm scroll-table" id="rankings">
+                <thead class="bg-gray-700">
+                    <tr>
+                        {% for label, title in [('#', 'Rank'), ('Player', ''), ('Team', ''), ('Pos', ''), ('GP', 'Games left'), ('MPG', 'Minutes'), ('PTS', ''), ('REB', ''), ('AST', ''), ('STL', ''), ('BLK', ''), ('3PM', ''), ('FG%', ''), ('FT%', ''), ('TO', ''), ('Value', 'Nine-category value')] %}
+                        <th class="p-1 {{ 'text-left' if label == 'Player' else 'text-center' }}" {% if title %}title="{{ title }}"{% endif %}><button type="button" class="sort">{{ label }}</button></th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in players %}
+                    <tr class="border-t border-gray-700">
+                        <td class="p-2 text-center text-gray-400">{{ p.rank }}</td>
+                        <td class="p-2 font-bold whitespace-nowrap">{{ p.name }}{% if p.status %} <span class="tag">{{ p.status }}</span>{% endif %}</td>
+                        <td class="p-2 text-center">{{ p.team }}</td>
+                        <td class="p-2 text-center">{{ p.pos }}</td>
+                        <td class="p-2 text-center">{{ p.games | round | int if p.games is defined else '' }}</td>
+                        <td class="p-2 text-center">{{ '%.1f' | format(p.mpg) if p.mpg is defined else '' }}</td>
+                        {% for k in ['pts', 'reb', 'ast', 'stl', 'blk', 'tpm'] %}<td class="p-2 text-center">{{ '%.1f' | format(p[k]) }}</td>{% endfor %}
+                        <td class="p-2 text-center">{{ '%.3f' | format(p.fg_pct) }}</td>
+                        <td class="p-2 text-center">{{ '%.3f' | format(p.ft_pct) }}</td>
+                        <td class="p-2 text-center">{{ '%.1f' | format(p.to) }}</td>
+                        <td class="p-2 text-center font-bold text-orange-400">{{ '%.2f' | format(p.value) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="mt-4 text-sm text-gray-400">Calculated by RimRunner from <a href="https://github.com/sportsdataverse" class="underline">SportsDataverse</a> box scores (<a href="https://creativecommons.org/licenses/by/4.0/" class="underline">CC BY 4.0</a>). Injury tags are as of the update date; check the latest report before you set a lineup.</p>
+    </main>
+    <script>
+        const table = document.getElementById('rankings');
+        const body = table.tBodies[0];
+        const rows = [...body.rows];
+        const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+        document.getElementById('search').addEventListener('input', e => {
+            const q = plain(e.target.value.trim());
+            rows.forEach(r => r.hidden = !plain(r.cells[1].textContent + ' ' + r.cells[2].textContent).includes(q));
+        });
+        table.querySelectorAll('thead th').forEach((th, i) => th.addEventListener('click', () => {
+            const firstTime = ['#', 'Player', 'Team', 'Pos', 'TO'].includes(th.textContent.trim()) ? 'ascending' : 'descending';
+            const current = th.getAttribute('aria-sort');
+            const order = !current ? firstTime : current === 'ascending' ? 'descending' : 'ascending';
+            table.querySelectorAll('thead th').forEach(h => h.removeAttribute('aria-sort'));
+            th.setAttribute('aria-sort', order);
+            const sign = order === 'ascending' ? 1 : -1;
+            rows.sort((a, b) => sign * a.cells[i].textContent.trim().localeCompare(b.cells[i].textContent.trim(), undefined, {numeric: true}));
+            // negative values need a numeric compare
+            if (th.textContent.trim() === 'Value') rows.sort((a, b) => sign * (parseFloat(a.cells[i].textContent) - parseFloat(b.cells[i].textContent)));
+            body.append(...rows);
+        }));
+    </script>
+</body>
+</html>

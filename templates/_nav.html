@@ -2,7 +2,7 @@
     <div class="container mx-auto px-4 py-2 sm:py-3 flex flex-wrap items-center gap-x-4 sm:gap-x-8 gap-y-1">
         <a href="/" class="wordmark">Rim<span>Runner</span></a>
         <nav class="flex gap-5 font-bold order-last w-full sm:order-none sm:w-auto" aria-label="Main">
-            {% for endpoint, label in [('index', 'Leagues'), ('portfolio', 'Portfolio'), ('draft', 'Draft')] %}
+            {% for endpoint, label in ([('projections', 'Projections')] if demo else []) + [('index', 'Leagues'), ('portfolio', 'Portfolio'), ('draft', 'Draft')] %}
             <a href="{{ url_for(endpoint) }}" class="py-1 {{ 'text-orange-400 underline decoration-2' if request.endpoint == endpoint and request.path != '/' else 'hover:underline' }}" {% if request.endpoint == endpoint and request.path != '/' %}aria-current="page"{% endif %}>{{ label }}</a>
             {% endfor %}
         </nav>

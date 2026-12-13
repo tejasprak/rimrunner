@@ -40,6 +40,8 @@ ALIASES = {
     'to': ('to', 'tov', 'to/g', 'turnovers'),
     'games': ('gp', 'g', 'games'),
     'mpg': ('mpg', 'm/g', 'min'),
+    'fga': ('fga',),
+    'fta': ('fta',),
 }
 # Render mounts secret files here. Never served to visitors.
 PRIVATE_CSV = Path(os.getenv('DEMO_PROJECTIONS_FILE', '/etc/secrets/demo_projections.csv'))
@@ -64,7 +66,7 @@ def parse_projections(text):
         if not name:
             continue
         stats = {}
-        for key in [*KEYS, 'games', 'mpg']:
+        for key in [*KEYS, 'games', 'mpg', 'fga', 'fta']:
             if not columns[key]:
                 continue
             try:
@@ -88,6 +90,64 @@ def private_projections():
     except (ValueError, csv.Error) as e:
         print(f'Ignoring {PRIVATE_CSV}: {e}')
         return {}
+
+
+def player_labels():
+    """Display name, team, position and notes by normalized name; private file wins."""
+    labels = {}
+    for path in (SAMPLE_CSV, PRIVATE_CSV):
+        if not path.is_file():
+            continue
+        try:
+            with path.open(encoding='utf-8-sig', newline='') as f:
+                for row in csv.DictReader(f):
+                    row = {(k or '').strip().lower(): (v or '').strip() for k, v in row.items() if k}
+                    name = next((row[a] for a in ALIASES['name'] if row.get(a)), '')
+                    if name:
+                        labels[normalize_name(name)] = {**row, 'name': name}
+        except (UnicodeDecodeError, csv.Error) as e:
+            print(f'Ignoring {path}: {e}')
+    return labels
+
+
+def rankings():
+    """The published projections ranked by 9-category value, and the date they were made."""
+    private = private_projections()
+    stats = private or parse_projections(SAMPLE_CSV.read_text(encoding='utf-8'))
+    labels = player_labels()
+    rows = [dict(p) for p in stats.values()]
+    for row, key in zip(rows, stats):
+        label = labels.get(key, {})
+        row.update(name=label.get('name', key), team=label.get('team', ''), pos=label.get('pos', ''),
+                   status={'out': 'Out', 'questionable': 'Questionable'}.get(label.get('news'), ''))
+
+    # A percentage counts for more on more attempts; attempts are estimated if the file lacks them
+    values = {k: [p[k] for p in rows] for k in KEYS}
+    for pct, attempts, per_point in (('fg_pct', 'fga', 0.78), ('ft_pct', 'fta', 0.24)):
+        volume = [p.get(attempts, p['pts'] * per_point) for p in rows]
+        average = sum(p[pct] * v for p, v in zip(rows, volume)) / (sum(volume) or 1)
+        values[pct] = [(p[pct] - average) * v for p, v in zip(rows, volume)]
+    for row in rows:
+        row['value'] = 0
+    for k, column in values.items():
+        mean, sd = st.mean(column), st.pstdev(column) or 1
+        for row, x in zip(rows, column):
+            row['value'] += (x - mean) / sd * (-1 if k == 'to' else 1)
+    rows.sort(key=lambda p: -p['value'])
+    for rank, row in enumerate(rows, 1):
+        row['rank'] = rank
+
+    try:
+        made = datetime.strptime(labels[next(iter(private))]['as_of'], '%Y-%m-%d')
+        as_of = f'{made:%B} {made.day}, {made.year}'
+    except (StopIteration, KeyError, ValueError):
+        as_of = ''
+    return rows, bool(private), as_of
+
+
+def projections_page():
+    rows, real, as_of = rankings()
+    return render_template('projections.html', players=rows, real=real, as_of=as_of)
 
 
 def build_pool(overrides=None):
@@ -248,8 +308,7 @@ def _visitor_upload():
 
 def yahoo_frame():
     """The visitor's projections in the column layout the Yahoo analysis expects."""
-    with SAMPLE_CSV.open(encoding='utf-8', newline='') as f:
-        labels = {normalize_name(r['name']): r for r in csv.DictReader(f)}
+    labels = player_labels()
     stats = parse_projections(SAMPLE_CSV.read_text(encoding='utf-8'))
     for extra in (private_projections(), _visitor_upload()):
         for key, row in extra.items():
@@ -269,9 +328,9 @@ def yahoo_frame():
             row[cat + '_z'] = (p[k] - mean[k]) / sd[k] * (-1 if cat == 'TO' else 1)
             if not cat.endswith('%'):
                 row[cat] = p[k] * games
-        # Attempts only weight team percentages; estimated from scoring
-        row['FGA'] = p['pts'] * 0.78 * games
-        row['FTA'] = p['pts'] * 0.24 * games
+        # Attempts only weight team percentages; estimated from scoring if not given
+        row['FGA'] = p.get('fga', p['pts'] * 0.78) * games
+        row['FTA'] = p.get('fta', p['pts'] * 0.24) * games
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -311,7 +370,7 @@ def front_page():
             counts[p['name']] = counts.get(p['name'], 0) + 1
     holdings = sorted(({'name': n, 'count': c} for n, c in counts.items()), key=lambda h: -h['count'])[:5]
     return render_template('landing.html', matchup=json.loads(saved[0].matchup), league_name=saved[0].league_name,
-                           holdings=holdings, league_count=len(saved))
+                           holdings=holdings, league_count=len(saved), top=rankings()[0][:10])
 
 
 def _save_leagues(user, leagues):
@@ -455,6 +514,7 @@ def init_demo(app):
         flash('That file is over 1 MB.', 'error')
         return redirect(url_for('index'))
 
+    app.add_url_rule('/projections', 'projections', projections_page)
     app.add_url_rule('/demo/upload', 'demo_upload', _upload, methods=['POST'])
     app.add_url_rule('/demo/reset', 'demo_reset', _reset, methods=['POST'])
     app.add_url_rule('/demo/connect', 'demo_connect', _connect, methods=['POST'])
