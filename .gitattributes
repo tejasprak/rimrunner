@@ -1,0 +1,2 @@
+# Keep GitHub language stats about the application code
+templates/*.html linguist-detectable=false
