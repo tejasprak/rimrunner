@@ -71,3 +71,8 @@ key.pem
 
 # Environment variables
 .env
+!data/demo_projections.csv
+
+# Impeccable local state
+.claude/settings.local.json
+.impeccable/config.local.json

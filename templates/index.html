@@ -120,6 +120,24 @@
             </div>
         </div>
 
+        {% if demo %}
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+        <div role="status" class="mb-4 px-4 py-3 rounded-lg text-white {{ 'bg-red-700' if category == 'error' else 'bg-green-700' }}">{{ message }}</div>
+        {% endfor %}
+        <section class="bg-gray-800 rounded-lg p-4 mb-6">
+            <h2 class="font-bold text-orange-400 mb-1">Bring your own projections</h2>
+            <p class="text-sm text-gray-400 mb-3">Upload a CSV and every value, ranking and matchup is recalculated from your numbers. Only you see it.</p>
+            <div class="flex flex-wrap items-center gap-3 text-sm">
+                <form action="/demo/upload" method="post" enctype="multipart/form-data" class="flex flex-wrap items-center gap-3">
+                    <input type="file" name="projections_file" accept=".csv" required aria-label="Projections CSV">
+                    <button class="px-4 py-2 bg-orange-600 hover:bg-orange-500 rounded-lg transition">Upload CSV</button>
+                </form>
+                <a href="/demo/sample.csv" class="underline">Download sample CSV</a>
+                <form action="/demo/reset" method="post"><button class="underline">Reset to sample</button></form>
+            </div>
+        </section>
+        {% endif %}
+
         <div class="mb-4 flex gap-2">
             <button onclick="toggleLeagueList()" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
                 <span id="league-toggle-icon">▼</span> <span id="league-toggle-text">Hide Leagues</span>
