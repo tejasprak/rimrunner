@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pandas as pd
-from flask import current_app, flash, jsonify, redirect, request, session, url_for
+from flask import current_app, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_user
 
 from models import db, User, League
@@ -202,7 +202,7 @@ def build_leagues(pool):
                      my_actual=fmt(c, ma[c]), my_projected=fmt(c, mp[c]),
                      opp_actual=fmt(c, oa[c]), opp_projected=fmt(c, op[c])) for c in CATS]
         total = round(sum(score.values()), 2)
-        matchup = dict(week=10, has_live_stats=True, categories=cats,
+        matchup = dict(week=10, has_live_stats=True, scored_on='projected', categories=cats,
                        my_team=dict(name=mine, manager='Tejas'), opponent=dict(name=opp, manager=manager[opp]),
                        total_score=dict(my_score=total, opp_score=round(9 - total, 2)))
 
@@ -276,27 +276,42 @@ def yahoo_frame():
     return pd.DataFrame(rows)
 
 
-def clean_league(league):
+def clean_names(value):
     """Team and league names are typed by strangers and end up in innerHTML."""
     table = str.maketrans({'<': '‹', '>': '›', '"': '”', '`': '’'})
 
-    def clean(value):
-        if isinstance(value, str):
-            return value.translate(table)
-        if isinstance(value, list):
-            return [clean(v) for v in value]
-        if isinstance(value, dict):
-            return {k: clean(v) for k, v in value.items()}
-        return value
+    if isinstance(value, str):
+        return value.translate(table)
+    if isinstance(value, list):
+        return [clean_names(v) for v in value]
+    if isinstance(value, dict):
+        return {clean_names(k): clean_names(v) for k, v in value.items()}
+    return value
 
+
+def clean_league(league):
     for field in ('league_name', 'my_team_name', 'my_team_record'):
-        setattr(league, field, clean(getattr(league, field)))
+        setattr(league, field, clean_names(getattr(league, field)))
     for field in ('standings', 'team_projections', 'roster', 'transactions', 'matchup'):
-        setattr(league, field, json.dumps(clean(json.loads(getattr(league, field)))))
+        setattr(league, field, json.dumps(clean_names(json.loads(getattr(league, field)))))
 
 
 def yahoo_ready():
     return bool(current_app.config.get('YAHOO_READY'))
+
+
+def front_page():
+    """Front page, drawn from the sample leagues as this visitor's numbers score them."""
+    saved = League.query.filter_by(user_id=current_user.id).order_by(League.id).all()
+    if current_user.yahoo_access_token or not saved:
+        saved = League.query.filter_by(user_id=User.query.filter_by(google_id='demo').one().id).order_by(League.id).all()
+    counts = {}
+    for league in saved:
+        for p in json.loads(league.roster):
+            counts[p['name']] = counts.get(p['name'], 0) + 1
+    holdings = sorted(({'name': n, 'count': c} for n, c in counts.items()), key=lambda h: -h['count'])[:5]
+    return render_template('landing.html', matchup=json.loads(saved[0].matchup), league_name=saved[0].league_name,
+                           holdings=holdings, league_count=len(saved))
 
 
 def _save_leagues(user, leagues):
@@ -445,6 +460,8 @@ def init_demo(app):
     app.add_url_rule('/demo/connect', 'demo_connect', _connect, methods=['POST'])
     app.config.update(SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=bool(os.getenv('RENDER')))
 
+    app.context_processor(lambda: {'yahoo_ready': yahoo_ready()})
+
     @app.before_request
     def demo_guard():
         if request.endpoint in BLOCKED:
@@ -458,5 +475,11 @@ def init_demo(app):
             return redirect(url_for('index'))
 
     yahoo_drafts = app.view_functions['api_draft_results']
-    app.view_functions['api_draft_results'] = (
-        lambda: yahoo_drafts() if current_user.yahoo_access_token else _draft_results())
+    def draft_results():
+        if not current_user.yahoo_access_token:
+            return _draft_results()
+        response = app.make_response(yahoo_drafts())
+        response.set_data(json.dumps(clean_names(response.get_json())))
+        return response
+
+    app.view_functions['api_draft_results'] = draft_results

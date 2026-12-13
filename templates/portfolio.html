@@ -2,43 +2,16 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio - RimRunner</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>Portfolio · RimRunner</title>
+    {% include '_head.html' %}
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        .player-card {
-            transition: transform 0.2s;
-        }
-        .player-card:hover {
-            transform: translateY(-2px);
-        }
-    </style>
 </head>
 
-<body class="bg-gray-900 text-gray-100" id="app-body">
-    <div class="container mx-auto px-4 py-8">
-        <!-- Header -->
-        <header class="mb-8">
-            <div class="flex justify-between items-center mb-4">
-                <div>
-                    <h1 class="text-4xl font-bold text-orange-500 mb-2">📊 My Portfolio</h1>
-                    <p class="text-sm text-gray-400">Player holdings across all leagues</p>
-                </div>
-                <div class="flex gap-2">
-                    <a href="/" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
-                        ← Leagues
-                    </a>
-                    <a href="/draft" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg transition">
-                        🎯 Draft
-                    </a>
-                    <button onclick="toggleTheme()" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
-                        <span id="theme-icon">🌙</span> <span id="theme-text">Dark</span>
-                    </button>
-                </div>
-            </div>
-        </header>
+<body id="app-body">
+    {% include '_nav.html' %}
+    <main class="container mx-auto px-4 py-6">
+        <h1 class="text-4xl sm:text-5xl">Portfolio</h1>
+        <p class="text-gray-300 mb-6">Who you hold across your leagues</p>
 
         <!-- Loading State -->
         <div id="loading" class="text-center py-20">
@@ -48,44 +21,30 @@
         <!-- Portfolio Content -->
         <div id="portfolio-content" class="hidden">
             <!-- Info Banner -->
-            <div id="excluded-banner" class="hidden bg-blue-900/50 border border-blue-700 rounded-lg p-4 mb-6">
+            <div id="excluded-banner" class="hidden bg-gray-800 rounded-lg p-4 mb-6">
                 <div class="flex items-center gap-2">
-                    <span class="text-blue-300">ℹ️</span>
-                    <span class="text-sm text-blue-200">
+                    <span class="text-sm text-gray-400">
                         <span id="excluded-count">0</span> league(s) excluded from portfolio analysis.
-                        <a href="/" class="underline hover:text-blue-100">Manage in Settings</a>
+                        <a href="/app" class="underline">Change on Leagues</a>
                     </span>
                 </div>
             </div>
 
-            <!-- Summary Cards -->
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-                <div class="bg-gradient-to-br from-blue-600 to-blue-800 rounded-lg p-6">
-                    <div class="text-blue-200 text-sm mb-1">Total Players</div>
-                    <div class="text-3xl font-bold" id="total-players">0</div>
-                </div>
-                <div class="bg-gradient-to-br from-purple-600 to-purple-800 rounded-lg p-6">
-                    <div class="text-purple-200 text-sm mb-1">Shared Holdings</div>
-                    <div class="text-3xl font-bold" id="shared-players">0</div>
-                </div>
-                <div class="bg-gradient-to-br from-green-600 to-green-800 rounded-lg p-6">
-                    <div class="text-green-200 text-sm mb-1">Total Value</div>
-                    <div class="text-3xl font-bold" id="total-value">0</div>
-                </div>
-                <div class="bg-gradient-to-br from-orange-600 to-orange-800 rounded-lg p-6">
-                    <div class="text-orange-200 text-sm mb-1">Avg Value/Player</div>
-                    <div class="text-3xl font-bold" id="avg-value">0</div>
-                </div>
+            <div class="plate flex flex-wrap gap-x-10 gap-y-2 px-5 py-3 mb-4 font-bold">
+                <span><b id="total-players" class="text-orange-400 text-xl">0</b> players</span>
+                <span><b id="shared-players" class="text-orange-400 text-xl">0</b> held twice or more</span>
+                <span><b id="total-value" class="text-orange-400 text-xl">0</b> total value</span>
+                <span><b id="avg-value" class="text-orange-400 text-xl">0</b> per player</span>
             </div>
 
             <!-- Value Chart -->
-            <div class="bg-gray-800 rounded-lg p-6 mb-8">
-                <h3 class="text-xl font-bold mb-4 text-orange-400">Top 15 Players by Value</h3>
+            <div class="plate p-6 mb-8">
+                <h2 class="text-xl mb-4">Top 15 players by value</h2>
                 <canvas id="value-chart" style="max-height: 400px;"></canvas>
             </div>
 
             <!-- Filters -->
-            <div class="bg-gray-800 rounded-lg p-4 mb-6">
+            <div class="plate p-4 mb-6">
                 <div class="flex gap-4 items-center flex-wrap">
                     <label class="flex items-center">
                         <input type="checkbox" id="filter-shared" class="mr-2" onchange="applyFilters()">
@@ -100,11 +59,14 @@
             </div>
 
             <!-- Player Cards -->
-            <div id="players-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="plate overflow-hidden">
+            <div class="plate-head flex justify-between font-bold"><span>Holdings</span><span>Leagues and value</span></div>
+            <div id="players-grid">
                 <!-- Players will be inserted here -->
             </div>
+            </div>
         </div>
-    </div>
+    </main>
 
     <script>
         let isDark = true;
@@ -120,23 +82,6 @@
                 hiddenLeagues: [],
                 leagueOrder: []
             };
-        }
-
-        function toggleTheme() {
-            isDark = !isDark;
-            const body = document.getElementById('app-body');
-            const icon = document.getElementById('theme-icon');
-            const text = document.getElementById('theme-text');
-
-            if (isDark) {
-                body.className = 'bg-gray-900 text-gray-100';
-                icon.textContent = '🌙';
-                text.textContent = 'Dark';
-            } else {
-                body.className = 'bg-gray-100 text-gray-900';
-                icon.textContent = '☀️';
-                text.textContent = 'Light';
-            }
         }
 
         // Load portfolio and draft data
@@ -211,10 +156,9 @@
             if (valueChart) valueChart.destroy();
             
             // Create gradient
-            const gradient = ctx.createLinearGradient(0, 0, 0, 400);
-            gradient.addColorStop(0, '#F97316');
-            gradient.addColorStop(1, '#EA580C');
+            const gradient = '#ffd23f';
             
+            Chart.defaults.font.family = 'Archivo, system-ui, sans-serif';
             valueChart = new Chart(ctx, {
                 type: 'bar',
                 data: {
@@ -236,11 +180,11 @@
                     scales: {
                         x: {
                             beginAtZero: true,
-                            ticks: { color: '#9CA3AF', font: { size: 12 } },
-                            grid: { color: '#374151' }
+                            ticks: { color: '#cbd6ff', font: { size: 12 } },
+                            grid: { color: '#2a44a0' }
                         },
                         y: {
-                            ticks: { color: '#9CA3AF', font: { size: 11 } },
+                            ticks: { color: '#cbd6ff', font: { size: 11 } },
                             grid: { display: false }
                         }
                     },
@@ -261,54 +205,26 @@
         }
 
         function renderPlayerCards(portfolio) {
-            const container = document.getElementById('players-grid');
-            
-            const html = portfolio.map(player => {
-                const ownershipColor = player.ownership_count > 2 ? 'bg-red-600' : 
-                                      player.ownership_count > 1 ? 'bg-orange-600' : 'bg-gray-600';
-                
-                const valueColor = player.stats.total_value > 5 ? 'text-green-400' :
-                                  player.stats.total_value > 2 ? 'text-yellow-400' : 'text-gray-400';
-                
+            const leagues = Math.max(...portfolioData.portfolio.map(p => p.ownership_count), 1);
+            document.getElementById('players-grid').innerHTML = portfolio.map(player => {
+                const value = (player.stats.total_value || 0).toFixed(1);
+                const where = player.leagues.map(league => {
+                    const d = player.draft_info?.find(d => d.league_id === league.league_id);
+                    return league.team_name + (d ? ` (round ${d.round}, pick ${d.pick_number})` : '');
+                }).join(' · ');
+                const chips = Array.from({ length: leagues }, (_, i) =>
+                    `<i class="chip slant ${i < player.ownership_count ? 'bg-orange-400' : 'bg-gray-700'}"></i>`).join('');
                 return `
-                    <div class="player-card bg-gray-800 rounded-lg p-4 border-l-4 ${player.ownership_count > 1 ? 'border-orange-500' : 'border-gray-700'}">
-                        <div class="flex justify-between items-start mb-3">
-                            <div class="flex-1">
-                                <h4 class="font-bold text-lg">${player.player_name}</h4>
-                                <div class="text-sm text-gray-400 mt-1">
-                                    ${player.stats.ppg || 0} PPG • ${player.stats.rpg || 0} RPG • ${player.stats.apg || 0} APG
-                                </div>
-                            </div>
-                            <div class="flex flex-col items-end gap-1">
-                                <span class="${ownershipColor} px-2 py-1 rounded text-xs font-bold">
-                                    ${player.ownership_count}x
-                                </span>
-                                <span class="${valueColor} text-sm font-bold">
-                                    ${player.stats.total_value ? player.stats.total_value.toFixed(1) : '0.0'} val
-                                </span>
-                            </div>
+                    <div class="player-card flex flex-wrap items-center gap-x-6 gap-y-1 px-5 py-3 border-t border-gray-700">
+                        <div class="flex-1 min-w-[14rem]">
+                            <div class="font-bold">${player.player_name}</div>
+                            <div class="text-sm text-gray-400">${where}</div>
                         </div>
-                        <div class="space-y-1">
-                            ${player.leagues.map(league => {
-                                // Find draft info for this league
-                                const draftInfo = player.draft_info ? 
-                                    player.draft_info.find(d => d.league_id === league.league_id) : null;
-                                const draftText = draftInfo ? 
-                                    ` • Rd ${draftInfo.round}, Pick ${draftInfo.pick_number}` : '';
-                                
-                                return `
-                                    <div class="text-xs text-gray-500 flex items-center">
-                                        <span class="w-2 h-2 bg-blue-500 rounded-full mr-2"></span>
-                                        ${league.team_name}${draftText}
-                                    </div>
-                                `;
-                            }).join('')}
-                        </div>
-                    </div>
-                `;
+                        <div class="text-sm text-gray-300">${player.stats.ppg || 0} pts · ${player.stats.rpg || 0} reb · ${player.stats.apg || 0} ast</div>
+                        <span class="flex gap-1" role="img" aria-label="Held in ${player.ownership_count} leagues">${chips}</span>
+                        <b class="w-14 text-right text-lg ${value > 0 ? 'text-orange-400' : 'text-gray-400'}">${value}</b>
+                    </div>`;
             }).join('');
-            
-            container.innerHTML = html;
         }
 
         function applyFilters() {

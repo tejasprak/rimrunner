@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>RimRunner: fantasy basketball scored from your projections</title>
+    <meta name="description" content="Bring your own projections to your Yahoo fantasy basketball leagues: matchups, team rankings and a portfolio of who you own.">
+    {% include '_head.html' %}
+</head>
+<body>
+    {% include '_nav.html' %}
+    <main>
+        <div class="container mx-auto px-4">
+            <div class="pt-4">{% include '_flash.html' %}</div>
+            <section class="grid lg:grid-cols-2 gap-10 lg:gap-14 items-center py-8 lg:py-14">
+                <div>
+                    <h1 class="text-6xl sm:text-7xl xl:text-8xl leading-[0.92]">Your numbers.<br><span class="text-orange-400">Your matchup.</span></h1>
+                    <p class="mt-6 text-xl text-gray-200 max-w-[52ch]">RimRunner scores your Yahoo fantasy basketball leagues from the projections you bring: nine categories, every team, every player you own.</p>
+                    <div class="mt-8 flex flex-wrap gap-3">
+                        <a href="{{ url_for('index') }}" class="btn btn-you text-lg">Open the demo</a>
+                        <a href="#projections" class="btn btn-line text-lg">Upload your projections</a>
+                    </div>
+                    <p class="mt-4 text-sm text-gray-300">No sign-up. The leagues and teams in the demo are made up.</p>
+                </div>
+
+                <figure class="plate overflow-hidden" aria-label="Sample head-to-head matchup">
+                    <div class="bug">
+                        <div class="bug-team">{{ matchup.my_team.name }}<small>You</small></div>
+                        <div class="bug-score you">{{ '%.2f' | format(matchup.total_score.my_score) }}</div>
+                        <div class="bug-score them">{{ '%.2f' | format(matchup.total_score.opp_score) }}</div>
+                        <div class="bug-team text-right">{{ matchup.opponent.name }}<small>Opponent</small></div>
+                    </div>
+                    <div class="bg-gray-700 text-sm px-5 py-2 flex justify-between font-bold">
+                        <span>{{ league_name }}, week {{ matchup.week }}</span><span class="text-orange-400">Sample matchup</span>
+                    </div>
+                    {% for c in matchup.categories %}
+                    <div class="cat">
+                        <b>{{ c.category }}</b>
+                        <span class="mine {{ 'lead' if c.my_score > c.opp_score }}">{{ '%.3f' | format(c.my_projected) if c.category.endswith('%') else c.my_projected }}</span>
+                        <span class="track" role="img" aria-label="You take {{ (c.my_score * 100) | round | int }} percent of this category"><i style="width: {{ c.my_score * 100 }}%; animation-delay: {{ loop.index0 * 45 }}ms"></i></span>
+                        <span class="theirs {{ 'lead' if c.opp_score > c.my_score }}">{{ '%.3f' | format(c.opp_projected) if c.category.endswith('%') else c.opp_projected }}</span>
+                    </div>
+                    {% endfor %}
+                    <figcaption class="text-sm text-gray-400 px-5 py-3 border-t border-gray-700">Projected week totals. Each category is one point, split by how far ahead you are.</figcaption>
+                </figure>
+            </section>
+        </div>
+
+        <section id="projections" class="bg-gray-800 py-14 lg:py-20">
+            <div class="container mx-auto px-4 grid lg:grid-cols-2 gap-10 lg:gap-14 items-start">
+                <div>
+                    <h2 class="text-4xl sm:text-5xl">Bring your own projections</h2>
+                    <p class="mt-4 text-lg text-gray-300 max-w-[58ch]">Trust your own model, or a set you already follow? Upload it as a CSV. Player values, team rankings and every matchup are recalculated from it.</p>
+                </div>
+                <div>{% include '_upload.html' %}</div>
+            </div>
+        </section>
+
+        <div class="container mx-auto px-4">
+            <section class="py-14 lg:py-20 grid lg:grid-cols-2 gap-10 lg:gap-14">
+                <div>
+                    <h2 class="text-4xl sm:text-5xl">Every league, one portfolio</h2>
+                    <p class="mt-4 text-lg text-gray-200 max-w-[58ch]">Playing in several leagues? See who you hold more than once, so one injury never surprises you three times.</p>
+                    <a href="{{ url_for('portfolio') }}" class="btn btn-line mt-6">See the portfolio</a>
+                </div>
+                <div class="plate overflow-hidden">
+                    <div class="plate-head flex justify-between font-bold"><span>Most held in the sample</span><span>Leagues</span></div>
+                    {% for p in holdings %}
+                    <div class="flex justify-between items-center px-5 py-3 {{ 'border-t border-gray-700' if not loop.first }}">
+                        <span class="font-bold">{{ p.name }}</span>
+                        <span class="flex gap-1" role="img" aria-label="Held in {{ p.count }} of {{ league_count }} leagues">
+                            {% for i in range(league_count) %}<i class="slant block w-7 h-4 {{ 'bg-orange-400' if i < p.count else 'bg-gray-700' }}"></i>{% endfor %}
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="pb-16 lg:pb-24 border-t-2 border-white/20 pt-14">
+                <h2 class="text-4xl sm:text-5xl">Run it on your league</h2>
+                <p class="mt-4 text-lg text-gray-200 max-w-[62ch]">Connect Yahoo and RimRunner reads your leagues, rosters and this week's matchup. Access is read only: it cannot make moves or trades. Disconnect to delete what it stored.</p>
+                <div class="mt-6 flex flex-wrap gap-3 items-center">
+                    <form action="/demo/connect" method="post"><button class="btn btn-you text-lg" {% if not yahoo_ready %}disabled{% endif %}>Connect Yahoo</button></form>
+                    <a href="{{ url_for('index') }}" class="btn btn-line text-lg">Open the demo</a>
+                </div>
+                {% if not yahoo_ready %}<p class="mt-3 text-sm text-gray-300">Yahoo sign-in is not switched on for this site yet.</p>{% endif %}
+            </section>
+        </div>
+    </main>
+    <footer class="channel py-6 text-sm text-gray-400">
+        <div class="container mx-auto px-4 flex flex-wrap justify-between gap-3">
+            <span>RimRunner is not affiliated with Yahoo or the NBA.</span>
+            <a href="https://github.com/tejasprak/rimrunner" class="underline">Source on GitHub</a>
+        </div>
+    </footer>
+</body>
+</html>

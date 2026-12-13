@@ -1,0 +1,14 @@
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,400..900;1,62..125,600..900&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+    // Remap the utility palette so markup and JS-rendered tables share one theme
+    tailwind.config = { theme: { extend: { colors: {
+        gray: { 100: '#eef2ff', 200: '#dfe6ff', 300: '#cbd6ff', 400: '#a9b9f2', 500: '#8fa3e6',
+                600: '#3652ad', 700: '#1c3488', 800: '#0b1c5e', 900: '#1233a8' },
+        orange: { 300: '#ffe38a', 400: '#ffd23f', 500: '#ffd23f', 600: '#ffd23f', 900: '#8a6d00' }
+    } } } };
+</script>
+<link rel="stylesheet" href="{{ url_for('static', filename='broadcast.css') }}">

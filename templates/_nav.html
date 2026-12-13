@@ -1,0 +1,27 @@
+<div class="channel">
+    <div class="container mx-auto px-4 py-2 sm:py-3 flex flex-wrap items-center gap-x-4 sm:gap-x-8 gap-y-1">
+        <a href="/" class="wordmark">Rim<span>Runner</span></a>
+        <nav class="flex gap-5 font-bold order-last w-full sm:order-none sm:w-auto" aria-label="Main">
+            {% for endpoint, label in [('index', 'Leagues'), ('portfolio', 'Portfolio'), ('draft', 'Draft')] %}
+            <a href="{{ url_for(endpoint) }}" class="py-1 {{ 'text-orange-400 underline decoration-2' if request.endpoint == endpoint and request.path != '/' else 'hover:underline' }}" {% if request.endpoint == endpoint and request.path != '/' %}aria-current="page"{% endif %}>{{ label }}</a>
+            {% endfor %}
+        </nav>
+        <div class="ml-auto flex flex-wrap items-center gap-3">
+            {% if demo %}
+                {% if current_user.is_authenticated and current_user.yahoo_access_token %}
+                <a href="{{ url_for('sync_leagues') }}" class="font-bold hover:underline">Sync Yahoo</a>
+                <form action="/demo/reset" method="post"><button class="btn btn-line">Disconnect</button></form>
+                {% else %}
+                <span class="tag">Sample data</span>
+                <form action="/demo/connect" method="post">
+                    <button class="btn btn-you" {% if not yahoo_ready %}disabled title="Yahoo sign-in is not switched on for this site yet"{% endif %}>Connect Yahoo</button>
+                </form>
+                {% endif %}
+            {% elif current_user.is_authenticated %}
+                <a href="/sync" class="font-bold hover:underline">Sync Yahoo</a>
+                <a href="/settings" class="font-bold hover:underline">Upload projections</a>
+                <a href="/logout" class="btn btn-line">Log out</a>
+            {% endif %}
+        </div>
+    </div>
+</div>

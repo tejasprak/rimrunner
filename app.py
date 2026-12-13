@@ -104,9 +104,14 @@ def get_projections():
     return _projections_cache
 
 @app.route('/')
+@app.route('/app')
 @login_required
 def index():
-    """Main dashboard page."""
+    """Main dashboard page. In demo mode, / is the front page instead."""
+    if DEMO_MODE and request.path == '/':
+        from demo import front_page
+        return front_page()
+
     # Check if projections file exists
     projections_exists = False
     for ext in ['.xls', '.xlsx', '.csv']:

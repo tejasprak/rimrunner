@@ -2,31 +2,15 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Draft Analysis - RimRunner</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
+    <title>Draft · RimRunner</title>
+    {% include '_head.html' %}
+    </head>
 
-<body class="bg-gray-900 text-gray-100" id="app-body">
-    <div class="container mx-auto px-4 py-8">
-        <!-- Header -->
-        <header class="mb-8">
-            <div class="flex justify-between items-center mb-4">
-                <div>
-                    <h1 class="text-4xl font-bold text-orange-500 mb-2">🎯 Draft Analysis</h1>
-                    <p class="text-sm text-gray-400">Your draft picks across all leagues</p>
-                </div>
-                <div class="flex gap-2">
-                    <a href="/" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
-                        ← Leagues
-                    </a>
-                    <a href="/portfolio" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
-                        📊 Portfolio
-                    </a>
-                </div>
-            </div>
-        </header>
+<body id="app-body">
+    {% include '_nav.html' %}
+    <main class="container mx-auto px-4 py-6">
+        <h1 class="text-4xl sm:text-5xl">Draft</h1>
+        <p class="text-gray-300 mb-6">Your picks in every league</p>
 
         <!-- Loading State -->
         <div id="loading" class="text-center py-20">
@@ -35,18 +19,14 @@
 
         <!-- Draft Content -->
         <div id="draft-content" class="hidden">
-            <!-- Summary -->
-            <div class="bg-gradient-to-br from-purple-600 to-purple-800 rounded-lg p-6 mb-8">
-                <div class="text-purple-200 text-sm mb-1">Total Leagues with Draft Data</div>
-                <div class="text-3xl font-bold" id="total-leagues">0</div>
-            </div>
+            <p class="mb-4 text-gray-300"><b id="total-leagues" class="text-gray-100">0</b> leagues with draft results</p>
 
             <!-- League Drafts -->
             <div id="leagues-container" class="space-y-6">
                 <!-- Draft results will be inserted here -->
             </div>
         </div>
-    </div>
+    </main>
 
     <script>
         // Get settings from localStorage
@@ -98,26 +78,21 @@
                 const myPicks = league.draft_results.filter(p => p.is_my_pick);
                 
                 return `
-                    <div class="bg-gray-800 rounded-lg p-6">
+                    <div class="plate p-4 sm:p-6">
                         <div class="flex justify-between items-center mb-4">
-                            <h2 class="text-2xl font-bold text-orange-400">${league.league_name}</h2>
+                            <h2 class="text-3xl">${league.league_name}</h2>
                             <span class="text-sm text-gray-400">${myPicks.length} picks</span>
                         </div>
                         
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                            ${myPicks.map(pick => `
-                                <div class="bg-gray-700 rounded-lg p-4 border-l-4 border-orange-500">
-                                    <div class="flex justify-between items-start mb-2">
-                                        <div class="font-bold text-lg">${pick.player_name}</div>
-                                        <div class="text-right">
-                                            <div class="text-xs text-gray-400">Pick ${pick.pick_number}</div>
-                                            <div class="text-xs text-orange-400">Round ${pick.round}</div>
-                                        </div>
-                                    </div>
-                                    <div class="text-xs text-gray-400">${pick.team_name}</div>
-                                </div>
+                        <ol>
+                            ${[...myPicks].sort((a, b) => a.pick_number - b.pick_number).map(pick => `
+                                <li class="grid grid-cols-[5.5rem_1fr_auto] gap-3 py-2 border-t border-gray-700">
+                                    <span class="font-bold text-orange-400">Round ${pick.round}</span>
+                                    <span class="font-bold">${pick.player_name}</span>
+                                    <span class="text-sm text-gray-400">Pick ${pick.pick_number}</span>
+                                </li>
                             `).join('')}
-                        </div>
+                        </ol>
                     </div>
                 `;
             }).join('');
